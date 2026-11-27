@@ -10,6 +10,10 @@ describe('ResponseParser.parse', () => {
     expect(new ResponseParser().parse('```text\nfeat: x\n```')).toBe('feat: x');
   });
 
+  it('去掉带前言的回复里的代码围栏', () => {
+    expect(new ResponseParser().parse('好的：\n```\nfeat: x\n```')).toBe('feat: x');
+  });
+
   it('去掉首尾成对双引号', () => {
     expect(new ResponseParser().parse('"feat: x"')).toBe('feat: x');
   });
