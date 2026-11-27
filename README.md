@@ -1,0 +1,106 @@
+# Git Commit Helper
+
+在 VS Code 的 Source Control 提交输入框旁放一个 ✨ 按钮，点一下就根据**已暂存的变更**生成一条 commit message，直接填进输入框。
+
+- 用你自己配置的 **OpenAI 兼容接口**（任何服务商都行），不绑定、不写死模型名
+- **不自动提交、不自动 `git add`** —— 生成的 message 你可以随便改，改完自己提交
+- **密钥只存在本机** SecretStorage，不进 `settings.json`、不进日志
+- 团队规范可以写进仓库里的文件，跟着 git 分发给所有人
+
+## 安装
+
+### Marketplace
+
+在扩展面板搜索 `Git Commit Helper` 安装即可。
+
+### 手动装 vsix
+
+```bash
+npm install
+npm run build
+npm run package          # 生成 stable 变体的 vsix
+code --install-extension dist-package/*.vsix
+```
+
+### 想让按钮出现在提交输入框**里面**
+
+输入框内嵌按钮依赖一个 VS Code 的 **Proposed API**（`contribSourceControlInputBoxMenu`），带它的扩展无法上架 Marketplace，因此需要单独构建一份：
+
+```bash
+npm run package:proposed
+code --install-extension dist-package/*.vsix --force
+```
+
+装完后启动 VS Code 时带上：
+
+```bash
+code --enable-proposed-api=<你的 publisher>.git-commit-helper
+```
+
+> 想留在输入框内按钮、但不想折腾命令行：开发时在 VS Code 里打开本仓库目录按 <kbd>F5</kbd>，
+> Extension Development Host 会直接以 proposed 模式加载。
+
+两种形态的按钮**共用同一条命令**，行为完全一致。
+
+## 配置
+
+首次使用执行命令 **Git Commit Helper: 设置接口与密钥**（命令面板 <kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>），依次填写接口地址、模型名与 API Key。
+
+也可以直接改设置：
+
+| 设置项 | 说明 |
+|---|---|
+| `gitCommitHelper.ai.baseUrl` | OpenAI 兼容接口地址，例如 `https://api.example.com/v1`。插件会在其后拼接 `/chat/completions` |
+| `gitCommitHelper.ai.model` | 模型名，例如 `gpt-4o-mini` |
+| `gitCommitHelper.language` | `zh-CN`（默认）或 `en` |
+| `gitCommitHelper.instructions` | 团队提交规范，规则数组 |
+
+### 把团队规范写进仓库
+
+`instructions` 的每一条可以是直接写的文本，也可以指向仓库里的一个文件：
+
+```jsonc
+"gitCommitHelper.instructions": [
+  { "text": "type 只允许 feat / fix / docs / refactor / chore" },
+  { "file": "docs/commit-rules.md" }        // 路径相对仓库根
+]
+```
+
+把这段配置写进仓库的 `.vscode/settings.json` 并提交，团队成员 clone 下来规范就自动生效；
+个人偏好（模型、接口地址）放在用户设置里覆盖它。API Key 永远不会进仓库。
+
+## 隐私
+
+- **API Key** 只写入本机 SecretStorage，不进 `settings.json`、日志、错误消息。
+- **diff 内容**会发送到你配置的 `baseUrl`。首次设置接口时会提示一次；换接口地址需重新执行设置命令。
+- 发送前会对常见密钥模式（token、password、私钥、AK/SK、Bearer）做脱敏，二进制文件与生成物（`node_modules`、`dist`、`*.min.js` 等）会被过滤掉。
+- 日志只记录模型名与耗时，不记录 diff、提示词或响应内容。
+
+## 已知限制
+
+- **stable 形态无法把焦点送回输入框** —— VS Code 的 `SourceControlInputBox` 没有 focus API。按钮长在输入框**里面**时（proposed 形态）焦点自然还在；用标题栏按钮时填完需要自己点回输入框。
+- **已装 GitHub Copilot 的用户会看到两个 ✨** —— 那是 Copilot 自己的按钮。想只留一个，在 `package.json` 的 `contributes.menus` 里加一行负向声明：
+  ```jsonc
+  "scm/inputBox": [
+    { "command": "gitCommitHelper.generateCommitMessage", "when": "scmProvider == git" },
+    { "command": "-github.copilot.git.generateCommitMessage", "when": "scmProvider == git" }
+  ]
+  ```
+  （该行为不在 VS Code 公开文档里，升级后可能失效。）
+- **只读已暂存的变更** —— 新建文件需要先 `git add`。
+- **不支持未跟踪文件**、多供应商切换、流式输出。
+
+## 开发
+
+```bash
+npm install       # 安装依赖
+npm run build     # esbuild 打包到 dist/
+npm test          # Vitest（mock vscode API + 真实 git 临时仓库）
+npm run typecheck # tsc --noEmit
+npm run lint      # ESLint
+npm run package   # 生成 stable 变体 vsix
+```
+
+## License
+
+MIT

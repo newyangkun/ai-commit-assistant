@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { buildVariant } from '../../scripts/build-package.mjs';
 
@@ -53,5 +54,19 @@ describe('buildVariant', () => {
 
   it('未知变体名报错', () => {
     expect(() => buildVariant(source, 'unknown' as Variant)).toThrow();
+  });
+
+  it('命令行模式写出变体 manifest 与 .vscodeignore', () => {
+    execFileSync('node', ['scripts/build-package.mjs', 'stable'], { cwd: process.cwd() });
+
+    const outDir = resolve(process.cwd(), 'dist-package');
+    expect(existsSync(resolve(outDir, '.vscodeignore'))).toBe(true);
+
+    const written = JSON.parse(readFileSync(resolve(outDir, 'package.json'), 'utf8')) as {
+      enabledApiProposals?: string[];
+      contributes: { menus: Record<string, unknown> };
+    };
+    expect(written.enabledApiProposals).toBeUndefined();
+    expect(written.contributes.menus['scm/inputBox']).toBeUndefined();
   });
 });

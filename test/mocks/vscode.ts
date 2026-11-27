@@ -92,6 +92,7 @@ interface MockState {
   files: Map<string, string | Error>;
   quickPickResult: unknown;
   inputBoxResult: string | undefined;
+  inputBoxResults: Array<string | undefined>;
 }
 
 const state: MockState = {
@@ -107,6 +108,7 @@ const state: MockState = {
   files: new Map(),
   quickPickResult: undefined,
   inputBoxResult: undefined,
+  inputBoxResults: [],
 };
 
 const configurationChanged = new EventEmitter<{ affectsConfiguration(section: string): boolean }>();
@@ -153,6 +155,9 @@ export const window = {
   },
   async showInputBox(options?: { prompt?: string; value?: string; password?: boolean }): Promise<string | undefined> {
     void options;
+    if (state.inputBoxResults.length > 0) {
+      return state.inputBoxResults.shift();
+    }
     return state.inputBoxResult;
   },
   async showQuickPick(): Promise<unknown> {
@@ -242,6 +247,7 @@ export function __resetMocks(): void {
   state.files.clear();
   state.quickPickResult = undefined;
   state.inputBoxResult = undefined;
+  state.inputBoxResults = [];
 }
 
 /** 设置某个 section 的配置项（键名相对 section，如 `ai.baseUrl`） */
@@ -289,6 +295,11 @@ export function __getOutputLines(name: string): string[] {
 
 export function __setExtension(id: string, exports: unknown): void {
   state.extensions.set(id, exports);
+}
+
+/** 预设 showInputBox 依次返回的值 */
+export function __setInputBoxResults(values: Array<string | undefined>): void {
+  state.inputBoxResults = [...values];
 }
 
 /** 触发一次配置变更事件 */

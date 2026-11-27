@@ -54,6 +54,12 @@ function main() {
     }
   }
 
+  // vsce 在 dist-package 目录里运行，那里也需要一份 .vscodeignore 才不会报警
+  writeFileSync(
+    resolve(outDir, '.vscodeignore'),
+    ['.vscodeignore', '**/*.ts', ''].join('\n'),
+  );
+
   // 打包产物里的 main 指向 ./dist/extension.js，把构建产物一并带过去
   const distDir = resolve(repoRoot, 'dist');
   if (existsSync(distDir)) {
