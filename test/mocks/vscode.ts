@@ -1,4 +1,5 @@
 import { promises as fs } from 'node:fs';
+import type { Uri as VscodeUri } from 'vscode';
 
 /**
  * 手写的 `vscode` 模块 mock。
@@ -74,7 +75,7 @@ export class ThemeIcon {
 export const version = '1.75.0';
 
 export interface MockRepository {
-  rootUri: Uri;
+  rootUri: VscodeUri;
   inputBox: { value: string };
 }
 
@@ -83,7 +84,7 @@ interface MockState {
   secrets: Map<string, string>;
   repositories: MockRepository[];
   commands: Map<string, (...args: unknown[]) => unknown>;
-  activeEditor: { document: { uri: Uri } } | undefined;
+  activeEditor: { document: { uri: VscodeUri } } | undefined;
   outputChannels: Map<string, string[]>;
   shownErrors: string[];
   shownInfos: string[];
@@ -130,7 +131,7 @@ export const workspace = {
 };
 
 export const window = {
-  get activeTextEditor(): { document: { uri: Uri } } | undefined {
+  get activeTextEditor(): { document: { uri: VscodeUri } } | undefined {
     return state.activeEditor;
   },
   async showErrorMessage(message: string): Promise<undefined> {
@@ -206,8 +207,12 @@ export const commands = {
 };
 
 export const extensions = {
-  getExtension(id: string): unknown {
-    return state.extensions.get(id);
+  /** 返回 `{ exports }` 形态 —— 与真实 API 的 Extension<T> 一致 */
+  getExtension(id: string): { exports: unknown } | undefined {
+    if (!state.extensions.has(id)) {
+      return undefined;
+    }
+    return { exports: state.extensions.get(id) };
   },
 };
 
@@ -238,6 +243,16 @@ export function __setRepositories(repositories: MockRepository[]): void {
   state.repositories = repositories;
 }
 
+/**
+ * 造一个类型正确的 Uri。
+ *
+ * mock 里的 Uri 类只是 @types/vscode 那个 Uri 的运行时子集，结构上并不完全兼容，
+ * 因此对外一律通过这个函数返回 `vscode.Uri`。
+ */
+export function mockUri(fsPath: string): VscodeUri {
+  return Uri.file(fsPath) as unknown as VscodeUri;
+}
+
 export function __setSecret(key: string, value: string): void {
   state.secrets.set(key, value);
 }
@@ -246,7 +261,7 @@ export function __getRegisteredCommands(): string[] {
   return [...state.commands.keys()];
 }
 
-export function __setActiveEditor(uri: Uri | undefined): void {
+export function __setActiveEditor(uri: VscodeUri | undefined): void {
   state.activeEditor = uri ? { document: { uri } } : undefined;
 }
 
