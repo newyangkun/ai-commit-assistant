@@ -54,3 +54,67 @@ export class ConfigurationService {
     return vscode.workspace.onDidChangeConfiguration(() => listener());
   }
 }
+
+export interface ConfigureResult {
+  baseUrl: string;
+  model: string;
+  apiKey: string;
+}
+
+/** 设置向导需要的最小 UI 能力，便于测试注入 */
+export interface ConfigureUi {
+  showInput(options: {
+    prompt: string;
+    value?: string;
+    password?: boolean;
+  }): Thenable<string | undefined>;
+  showInfo(message: string): void;
+}
+
+/**
+ * 设置接口地址、模型名与 API Key。
+ *
+ * 隐私告知（"提交变更内容会发送到 <baseUrl>"）必须在**写入密钥之前**执行；
+ * 用户中途取消则不写入任何东西。
+ */
+export async function runConfigureWizard(
+  ui: ConfigureUi,
+  secrets: Pick<vscode.SecretStorage, 'store'>,
+  getBaseUrl: () => string,
+  getModel: () => string,
+): Promise<ConfigureResult | undefined> {
+  const baseUrl = await ui.showInput({
+    prompt: 'OpenAI 兼容接口地址（例如 https://api.example.com/v1）',
+    value: getBaseUrl(),
+  });
+  if (baseUrl === undefined || baseUrl.trim() === '') {
+    return undefined;
+  }
+
+  const model = await ui.showInput({
+    prompt: '模型名（例如 gpt-4o-mini）',
+    value: getModel(),
+  });
+  if (model === undefined || model.trim() === '') {
+    return undefined;
+  }
+
+  const apiKey = await ui.showInput({
+    prompt: 'API Key（保存在本机 SecretStorage，不会写入 settings.json）',
+    password: true,
+  });
+  if (apiKey === undefined || apiKey.trim() === '') {
+    return undefined;
+  }
+
+  // 隐私告知必须先于写入
+  ui.showInfo(`提交变更内容将发送到 ${baseUrl}`);
+
+  await secrets.store(API_KEY_SECRET, apiKey);
+
+  const config = vscode.workspace.getConfiguration('gitCommitHelper');
+  await config.update('ai.baseUrl', baseUrl, true);
+  await config.update('ai.model', model, true);
+
+  return { baseUrl, model, apiKey };
+}

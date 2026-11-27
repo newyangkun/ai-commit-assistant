@@ -3,7 +3,7 @@ import { OpenAICompatibleProvider } from './ai/OpenAICompatibleProvider';
 import { PromptBuilder } from './ai/PromptBuilder';
 import { ResponseParser } from './ai/ResponseParser';
 import { CommitMessageService } from './commit/CommitMessageService';
-import { ConfigurationService } from './config/ConfigurationService';
+import { ConfigurationService, runConfigureWizard } from './config/ConfigurationService';
 import { DiffProcessor } from './git/DiffProcessor';
 import { GitService } from './git/GitService';
 import { RepositoryResolver } from './scm/RepositoryResolver';
@@ -39,6 +39,23 @@ export function activate(context: vscode.ExtensionContext): void {
 
   registerSourceControlCommands(context, {
     generate: (cwd) => commitMessageService.generate(cwd),
+    configure: async () => {
+      const current = config.get();
+      const result = await runConfigureWizard(
+        {
+          showInput: (options) => vscode.window.showInputBox(options),
+          showInfo: (message) => {
+            void vscode.window.showInformationMessage(message);
+          },
+        },
+        context.secrets,
+        () => current.baseUrl,
+        () => current.model,
+      );
+      if (result) {
+        ui.showInfo('接口与密钥已保存');
+      }
+    },
   });
 
   context.subscriptions.push(
