@@ -106,6 +106,8 @@ const state: MockState = {
   inputBoxResult: undefined,
 };
 
+const configurationChanged = new EventEmitter<{ affectsConfiguration(section: string): boolean }>();
+
 export const workspace = {
   getConfiguration(section: string) {
     return {
@@ -123,7 +125,7 @@ export const workspace = {
       return fs.readFile(uri.fsPath);
     },
   },
-  onDidChangeConfiguration: new EventEmitter<{ affectsConfiguration(section: string): boolean }>().event,
+  onDidChangeConfiguration: configurationChanged.event,
 };
 
 export const window = {
@@ -251,4 +253,9 @@ export function __getOutputLines(name: string): string[] {
 
 export function __setExtension(id: string, exports: unknown): void {
   state.extensions.set(id, exports);
+}
+
+/** 触发一次配置变更事件 */
+export function __fireConfigurationChange(): void {
+  configurationChanged.fire({ affectsConfiguration: () => true });
 }
