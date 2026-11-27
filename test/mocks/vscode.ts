@@ -107,6 +107,7 @@ const state: MockState = {
 };
 
 const configurationChanged = new EventEmitter<{ affectsConfiguration(section: string): boolean }>();
+const secretStorageChanged = new EventEmitter<{ key: string }>();
 
 export const workspace = {
   getConfiguration(section: string) {
@@ -168,7 +169,17 @@ export const window = {
   },
 };
 
-export const secrets = {
+/**
+ * SecretStorage 的测试替身。
+ *
+ * 注意：真实的 VS Code API **没有**全局 `vscode.secrets` —— SecretStorage 只能从
+ * `context.secrets` 取得。因此这里导出的是给测试注入用的替身，而不是 vscode API 的一部分。
+ */
+export const mockSecretStorage = {
+  onDidChange: secretStorageChanged.event,
+  async keys(): Promise<string[]> {
+    return [...state.secrets.keys()];
+  },
   async get(key: string): Promise<string | undefined> {
     return state.secrets.get(key);
   },

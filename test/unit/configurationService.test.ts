@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import * as vscode from 'vscode';
 import {
   __fireConfigurationChange,
   __resetMocks,
   __setConfiguration,
+  mockSecretStorage,
 } from '../mocks/vscode';
 import { ConfigurationService } from '../../src/config/ConfigurationService';
 
-const secrets = vscode.secrets as unknown as vscode.SecretStorage;
+const secrets = mockSecretStorage;
 
 function createService(): ConfigurationService {
   return new ConfigurationService(secrets);
