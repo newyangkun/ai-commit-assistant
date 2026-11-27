@@ -79,6 +79,15 @@ describe('PromptBuilder.buildSystemPrompt', () => {
     ).rejects.toThrow('仓库根目录');
   });
 
+  it('拒绝读取仓库根目录之外的文件', async () => {
+    await expect(
+      new PromptBuilder(fileSystem).buildSystemPrompt(
+        input({ instructions: [{ file: '../../../.ssh/id_rsa' }] }),
+        mockUri('/repo'),
+      ),
+    ).rejects.toThrow('仓库内');
+  });
+
   it('多条规则按顺序拼接', async () => {
     const prompt = await new PromptBuilder(fileSystem).buildSystemPrompt(
       input({ instructions: [{ text: '规则一' }, { text: '规则二' }] }),

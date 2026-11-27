@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { join } from 'node:path';
 import {
+  __isExtensionActivated,
   __resetMocks,
   __setExtension,
   __setRepositories,
@@ -20,30 +21,39 @@ describe('GitService.listRepositories', () => {
     __resetMocks();
   });
 
-  it('返回 git 扩展报告的仓库', () => {
+  it('返回 git 扩展报告的仓库', async () => {
     __setRepositories([
       { rootUri: mockUri('/repo-a'), inputBox: { value: '' } },
       { rootUri: mockUri('/repo-b'), inputBox: { value: 'x' } },
     ]);
     __setExtension('vscode.git', gitApiExtension([{ rootUri: mockUri('/repo-a'), inputBox: { value: '' } }]));
 
-    const repositories = new GitService().listRepositories();
+    const repositories = await new GitService().listRepositories();
 
     expect(repositories).toHaveLength(1);
     expect(repositories[0].rootUri.fsPath).toBe('/repo-a');
   });
 
-  it('没有安装 git 扩展时返回空数组', () => {
-    expect(new GitService().listRepositories()).toEqual([]);
+  it('没有安装 git 扩展时返回空数组', async () => {
+    expect(await new GitService().listRepositories()).toEqual([]);
   });
 
-  it('git 扩展抛错时返回空数组', () => {
+  it('git 扩展抛错时返回空数组', async () => {
     __setExtension('vscode.git', {
       getAPI: () => {
         throw new Error('boom');
       },
     });
-    expect(new GitService().listRepositories()).toEqual([]);
+    expect(await new GitService().listRepositories()).toEqual([]);
+  });
+
+  it('git 扩展尚未激活时先激活再取仓库', async () => {
+    __setExtension('vscode.git', gitApiExtension([{ rootUri: mockUri('/repo-a'), inputBox: { value: '' } }]));
+
+    const repositories = await new GitService().listRepositories();
+
+    expect(repositories).toHaveLength(1);
+    expect(__isExtensionActivated('vscode.git')).toBe(true);
   });
 });
 

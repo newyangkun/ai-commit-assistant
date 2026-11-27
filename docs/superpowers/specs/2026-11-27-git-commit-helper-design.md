@@ -46,6 +46,8 @@
 | `scm/inputBox` 是 **Proposed API**（proposal 名 `contribSourceControlInputBoxMenu`，issue #195474）。内置 git 扩展**没有**这个菜单贡献 —— 现在这颗 ✨ 是 Copilot 扩展贡献的（`github.copilot.git.generateCommitMessage`） | VS Code 源码 `src/vscode-dts/`、扩展 manifest |
 | 官方明确：proposed API **"should not publish extensions using the proposed API on the Marketplace"**；私下分享可用 `vsce package` + `--enable-proposed-api=<ID>` | 官方文档 `api/advanced-topics/using-proposed-api` |
 | `vscode.SourceControl.inputBox`（`SourceControlInputBox`）**自 VS Code 1.63 起稳定**，但只有 `value` / `placeholder` / `enabled` / `visible` —— **没有 focus、没有 selection API** | 各 release 分支的稳定版 `vscode.d.ts` |
+| 扩展宿主里用全局 `fetch` 与 `AbortSignal.timeout` 需要 Node 18 → **VS Code ≥ 1.82**（1.81 是 Electron 22/Node 16.17，1.82 起是 Electron 25/Node 18.15） | 各 release 分支的 `devDependencies.electron` | `engines.vscode` 取 **^1.82.0**（比 inputBox 稳定化的 1.63 更严，取更严的那个） |
+| `scm/inputBox` 菜单的命令参数是**该输入框所属仓库的 rootUri**；`scm/title` / `scm/repository` 传带 `rootUri` 的对象 | VS Code 源码 `scmInput.ts` | 仓库定位**以命令参数为准** —— 这是唯一能准确指出"用户点了哪个仓库"的信息 |
 | 稳定 API 下无法把按钮做进输入框 → 必须有稳定形态的降级挂载点 | 同上 |
 | `scm/repository` 是官方文档列出的稳定菜单点（"SCM repository menu"），git 扩展自身在用 | 官方 contribution-points 文档 |
 | VS Code 只有 `workbench.scm.action.focusPreviousInput` / `focusNextInput`（在多仓库间循环，**无法指定仓库**） | VS Code SCM 命令注册 |
@@ -143,11 +145,14 @@ scripts/
 
 ### 5.3 仓库定位
 
-| 依据 | 匹配方式 |
+| 依据 | 处理 |
 |---|---|
-| 命令参数 / 当前工作目录 | 对各仓库 `rootUri.fsPath` 做前缀匹配：`cwd === root || cwd.startsWith(root + '/')`（用 `+ '/'` 避免 `/repo` 误匹配 `/repo-other`） |
-| 匹配不上 | `repositories[0]` |
+| **菜单命令的参数**（`rootUri`） | 对各仓库 `rootUri.fsPath` 做前缀匹配：`cwd === root || cwd.startsWith(root + '/')`（用 `+ '/'` 避免 `/repo` 误匹配 `/repo-other`） |
+| 匹配不上，且只有一个仓库 | 直接用这个仓库 |
+| 匹配不上，且有多个仓库 | **弹仓库列表让用户选**（用户取消则什么都不做） |
 | 一个仓库都没有 | 报错「未检测到 Git 仓库」 |
+
+**绝不"随便取一个仓库"** —— 退回 `repositories[0]` 正是 TabAI 踩过的坑（多根工作区把消息写进了错误的仓库），那是本项目的头号反目标。
 
 写入用 `repository.inputBox.value = message`（git 扩展公开 API，最终落到该仓库 `SourceControl.inputBox.value`）。
 
@@ -186,7 +191,7 @@ scripts/
 - **stable**：移除 `scm/inputBox` 条目与 `enabledApiProposals` → 可 `vsce publish`；
 - **proposed**：保留两者 → 供本地 / Insiders（`vsce package` + `--enable-proposed-api=<ID>`）。
 
-**运行时不得有按菜单形态分支的逻辑。** `engines.vscode`: `^1.63.0`。
+**运行时不得有按菜单形态分支的逻辑。** `engines.vscode`: `^1.82.0`。
 
 ### 5.7 菜单贡献（package.json 形态）
 
@@ -221,6 +226,8 @@ scripts/
 - 过滤：二进制、lock 文件、生成物（`node_modules`、`dist`、`build`、`*.min.js`、`*.map`）。
 - 截断：固定 12000 字符。
 - 脱敏：token / password / secret / private key（`-----BEGIN ... PRIVATE KEY-----`）/ AK-SK（`AKIA[0-9A-Z]{16}`）/ `Bearer <token>` → `***`。**发送前完成**。
+  - 键名**整体匹配**：`ACCESS_TOKEN=`、`CLIENT_SECRET=`、`DB_PASSWORD=`、`SECRET_KEY=`、`npm_token=` 这类环境变量写法都要盖住；值需 ≥8 字符才算密钥（避免把 `token: string` 也抹掉）。
+  - 带凭据的连接串（`postgres://user:pass@host/db`）也要脱敏。
 - 不修改工作区，不自动 `git add`。
 
 ### 6.2 错误处理（无兜底，明确报错）
@@ -264,6 +271,7 @@ scripts/
 | 层次 | 内容 |
 |---|---|
 | 单元 | `DiffProcessor`（过滤 / 脱敏 / 截断）、`PromptBuilder`、`ResponseParser`、`ConfigurationService`、`RepositoryResolver` |
+| 端到端 | diff → 脱敏 → **HTTP 请求体**：断言密钥不出现在请求体里 |
 | 集成 | 临时 git 仓库：staged diff、为空的处理、多仓库前缀匹配（含 `/repo` vs `/repo-other`）、写入输入框 |
 | 边界 | 空仓库、无 staged 变更、仅二进制、超长 diff、API 超时、非法 JSON、密钥不出现在日志、`{file}` 缺失 |
 | 契约 | manifest 断言（命令已声明、`icon` 存在、`when` 正确、菜单引用的命令都已声明）—— 直接抄 TabAI 的做法 |

@@ -5,6 +5,7 @@ import {
   __resetMocks,
   __setConfiguration,
   __setExtension,
+  __setQuickPickResult,
   __setSecret,
   mockUri,
 } from '../mocks/vscode';
@@ -64,10 +65,13 @@ function createHarness(
   }
 
   const inputBoxes = new Map<string, { value: string }>();
+  for (const path of repoPaths) {
+    inputBoxes.set(path, { value: '' });
+  }
   const gitService = new GitService();
   const originalList = gitService.listRepositories.bind(gitService);
-  gitService.listRepositories = () =>
-    originalList().map((repository) => {
+  gitService.listRepositories = async () =>
+    (await originalList()).map((repository) => {
       const box = inputBoxes.get(repository.rootUri.fsPath) ?? { value: '' };
       inputBoxes.set(repository.rootUri.fsPath, box);
       return { rootUri: repository.rootUri, inputBox: box };
@@ -123,21 +127,35 @@ describe('CommitMessageService.generate', () => {
     expect(harness.inputBoxes.get(REPO_PATH)?.value).toBe('');
   });
 
-  it('模型返回空白时保留输入框原内容并报错', async () => {
-    const harness = createHarness({ candidates: ['   '] });
+  it('变更全被过滤掉时不调用 AI', async () => {
+    const harness = createHarness({
+      stagedDiff:
+        'diff --git a/logo.png b/logo.png\nBinary files a/logo.png and b/logo.png differ',
+    });
 
     await harness.service.generate(REPO_PATH);
 
-    expect(harness.inputBoxes.get(REPO_PATH)?.value).toBe('');
+    expect(harness.generateCommitMessage).not.toHaveBeenCalled();
+    expect(__getShownInfos().join()).toContain('过滤');
+  });
+
+  it('模型返回空白时保留输入框原内容并报错', async () => {
+    const harness = createHarness({ candidates: ['   '] });
+    harness.inputBoxes.get(REPO_PATH)!.value = '用户手写内容';
+
+    await harness.service.generate(REPO_PATH);
+
+    expect(harness.inputBoxes.get(REPO_PATH)?.value).toBe('用户手写内容');
     expect(__getShownErrors().join()).toContain('commit message');
   });
 
   it('AI 调用失败时保留输入框原内容并报错', async () => {
     const harness = createHarness({ providerError: new Error('网络炸了') });
+    harness.inputBoxes.get(REPO_PATH)!.value = '用户手写内容';
 
     await harness.service.generate(REPO_PATH);
 
-    expect(harness.inputBoxes.get(REPO_PATH)?.value).toBe('');
+    expect(harness.inputBoxes.get(REPO_PATH)?.value).toBe('用户手写内容');
     expect(__getShownErrors().length).toBeGreaterThan(0);
   });
 
@@ -169,13 +187,42 @@ describe('CommitMessageService.generate', () => {
     expect(harness.inputBoxes.get(REPO_PATH)?.value).toBe('feat: generated');
   });
 
-  it('只写入匹配到的那个仓库', async () => {
+  it('按命令参数指定的仓库写入，不受其它仓库影响', async () => {
     const harness = createHarness({ repoPaths: ['/repo-a', '/repo-b'] });
 
-    await harness.service.generate('/repo-b/src');
+    await harness.service.generate('/repo-b');
 
     expect(harness.inputBoxes.get('/repo-b')?.value).toBe('feat: generated');
     expect(harness.inputBoxes.get('/repo-a')?.value ?? '').toBe('');
+  });
+
+  it('多个仓库且无法确定时让用户选择', async () => {
+    const harness = createHarness({ repoPaths: ['/repo-a', '/repo-b'] });
+    __setQuickPickResult((items: Array<{ repository: unknown }>) => items[1]);
+
+    await harness.service.generate(undefined);
+
+    expect(harness.inputBoxes.get('/repo-b')?.value).toBe('feat: generated');
+    expect(harness.inputBoxes.get('/repo-a')?.value ?? '').toBe('');
+  });
+
+  it('用户取消选择时不写任何东西', async () => {
+    const harness = createHarness({ repoPaths: ['/repo-a', '/repo-b'] });
+    __setQuickPickResult(undefined);
+
+    await harness.service.generate(undefined);
+
+    expect(harness.generateCommitMessage).not.toHaveBeenCalled();
+    expect(harness.inputBoxes.get('/repo-a')?.value ?? '').toBe('');
+    expect(harness.inputBoxes.get('/repo-b')?.value ?? '').toBe('');
+  });
+
+  it('只有一个仓库时不需要用户选择', async () => {
+    const harness = createHarness({ repoPaths: ['/repo-only'] });
+
+    await harness.service.generate(undefined);
+
+    expect(harness.inputBoxes.get('/repo-only')?.value).toBe('feat: generated');
   });
 
   it('没有 Git 仓库时提示未检测到仓库', async () => {

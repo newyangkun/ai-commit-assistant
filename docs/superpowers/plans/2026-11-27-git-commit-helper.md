@@ -17,7 +17,7 @@
 以下每条都是硬约束，任何任务的实现都隐含包含：
 
 - **TypeScript strict**，禁止 `any`（必要时用 `unknown` + 类型守卫）。
-- `engines.vscode`: `^1.75.0`（全局 `fetch` 需要 Node 18）。
+- `engines.vscode`: `^1.82.0`（全局 `fetch` 与 `AbortSignal.timeout` 需要 Node 18；VS Code 1.81 仍是 Node 16）。
 - **API Key 只写 `SecretStorage`**（键名 `gitCommitHelper.apiKey`），绝不进 `settings.json`、日志、错误消息、通知文本。
 - **绝不自动 `git commit`、绝不自动 `git add`、绝不修改工作区**。
 - **发送前必须完成脱敏**；脱敏后的文本才进提示词。
@@ -107,7 +107,7 @@
 - `contributes.menus["scm/inputBox"]` 与 `contributes.menus["scm/title"]` 各有一条指向该命令的条目，`when` 均包含 `scmProvider == git`
 - `contributes.menus` 里出现的每个 `command` 都能在 `contributes.commands` 里找到（负向声明 `-` 开头的除外）
 - `contributes.configuration` 的属性名恰好等于 `["gitCommitHelper.ai.baseUrl","gitCommitHelper.ai.model","gitCommitHelper.language","gitCommitHelper.instructions"]`（数量与名称都要卡死）
-- `engines.vscode === "^1.75.0"`
+- `engines.vscode === "^1.82.0"`
 - `enabledApiProposals` 含 `contribSourceControlInputBoxMenu`
 
 - [ ] **Step 2: 跑测试确认失败**

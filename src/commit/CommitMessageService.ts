@@ -1,4 +1,4 @@
-import type * as vscode from 'vscode';
+import * as vscode from 'vscode';
 import type { ResponseParser } from '../ai/ResponseParser';
 import type { LlmProvider } from '../ai/LlmProvider';
 import type { ResolvedConfig, ConfigurationService } from '../config/ConfigurationService';
@@ -39,11 +39,20 @@ export class CommitMessageService {
     private readonly logger: Logger,
   ) {}
 
-  async generate(cwd?: string): Promise<void> {
+  /**
+   * 生成 commit message 并写入目标仓库的输入框。
+   *
+   * @param hint 目标仓库的路径 —— 来自菜单命令的参数（用户点了哪个仓库的按钮）。
+   *             传不进来时：只有一个仓库就直接用；多个仓库则让用户选。
+   */
+  async generate(hint?: string): Promise<void> {
     const startedAt = Date.now();
 
     try {
-      const repository = this.resolver.resolve(cwd);
+      const repository = await this.pickRepository(hint);
+      if (!repository) {
+        return;
+      }
 
       const rawDiff = await this.gitService.getStagedDiff(repository.rootUri);
       if (rawDiff.trim() === '') {
@@ -52,14 +61,18 @@ export class CommitMessageService {
       }
 
       const diff = this.diffProcessor.process(rawDiff);
+      if (diff.text.trim() === '') {
+        this.ui.showInfo('暂存区的变更都被过滤掉了（均为二进制文件或生成物），没有可提交的内容');
+        return;
+      }
 
-      const config = this.config.get(repository.rootUri);
       const apiKey = await this.config.getApiKey();
-      if (config.baseUrl.trim() === '' || config.model.trim() === '' || !apiKey) {
+      if (!this.config.hasRequiredValues(repository.rootUri) || !apiKey) {
         this.ui.showError('请先执行「Git Commit Helper: 设置接口与密钥」');
         return;
       }
 
+      const config = this.config.get(repository.rootUri);
       const input: CommitInput = {
         diff: diff.text,
         changedFiles: diff.files,
@@ -69,7 +82,13 @@ export class CommitMessageService {
       };
 
       const provider = this.providerFactory(config, apiKey, repository.rootUri);
-      const candidates = await provider.generateCommitMessage(input);
+      const candidates = await vscode.window.withProgress(
+        {
+          location: vscode.ProgressLocation.Notification,
+          title: '正在生成 commit message…',
+        },
+        async () => provider.generateCommitMessage(input),
+      );
       if (candidates.length === 0) {
         throw new UserFacingError('AI 未返回 commit message');
       }
@@ -89,9 +108,30 @@ export class CommitMessageService {
       }
       // 未知错误不把原文抛给用户，避免意外带出敏感信息
       this.ui.showError('生成 commit message 时发生未知错误');
-      this.logger.log(
-        `错误详情：${error instanceof Error ? error.message : String(error)}`,
-      );
+      this.logger.log(`错误详情：${error instanceof Error ? error.message : String(error)}`);
     }
+  }
+
+  /**
+   * 确定目标仓库：命令参数优先；只有一个仓库时直接用；多个且定不下来时让用户选。
+   *
+   * **绝不"随便取一个仓库"** —— 写错仓库是这个插件最严重的失败模式。
+   */
+  private async pickRepository(hint?: string) {
+    const repositories = await this.resolver.list();
+    if (repositories.length === 0) {
+      throw new UserFacingError('未检测到 Git 仓库');
+    }
+
+    const matched = this.resolver.resolveByPath(repositories, hint);
+    if (matched) {
+      return matched;
+    }
+
+    if (repositories.length === 1) {
+      return repositories[0];
+    }
+
+    return this.ui.pickRepository(repositories);
   }
 }

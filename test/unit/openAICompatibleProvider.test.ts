@@ -230,6 +230,24 @@ describe('OpenAICompatibleProvider', () => {
     ).rejects.toThrow('500');
   });
 
+  it('超时报错（AbortSignal.timeout 抛的是 TimeoutError）', async () => {
+    const timeoutError = new DOMException(
+      'The operation was aborted due to timeout',
+      'TimeoutError',
+    );
+    const fetchMock = fakeFetch([{ error: timeoutError }, { error: timeoutError }]);
+
+    await expect(
+      new OpenAICompatibleProvider(
+        'https://api.example.com/v1',
+        'my-model',
+        'sk-test',
+        { retryDelayMs: 0 },
+        { fetchImpl: fetchMock.impl },
+      ).generateCommitMessage(input),
+    ).rejects.toThrow('超时');
+  });
+
   it('超时报错', async () => {
     const abortError = Object.assign(new Error('aborted'), { name: 'AbortError' });
     // 默认 maxRetries=1 → 总共尝试 2 次，两次都超时才算失败

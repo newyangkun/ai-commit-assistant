@@ -1,7 +1,7 @@
 import { UserFacingError } from '../core/errors';
 
-/** 去掉 markdown 代码围栏（``` 或 ```text 开头、对应围栏结尾） */
-const CODE_FENCE = /^```[^\n]*\n([\s\S]*?)\n?```$/;
+/** 取出第一段 markdown 代码围栏里的内容（围栏不必包住整段回复） */
+const FENCED_BLOCK = /```[^\n]*\n([\s\S]*?)```/;
 
 /**
  * 清理模型返回的文本。
@@ -13,7 +13,7 @@ export class ResponseParser {
   parse(raw: string): string {
     let text = raw.trim();
 
-    const fenced = CODE_FENCE.exec(text);
+    const fenced = FENCED_BLOCK.exec(text);
     if (fenced) {
       text = fenced[1].trim();
     }

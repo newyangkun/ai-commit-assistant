@@ -75,16 +75,21 @@ describe('manifest 契约', () => {
     expect(keys.sort()).toEqual([...EXPECTED_CONFIG_KEYS].sort());
   });
 
-  it('四个配置项都是 resource scope，language 默认 zh-CN', () => {
+  it('接口地址与模型是 machine scope（仓库设置不能把密钥发到别的端点）', () => {
     const props = manifest.contributes.configuration.flatMap((c) => Object.entries(c.properties));
-    for (const [key, value] of props) {
-      expect(value.scope, `${key} 应为 resource scope`).toBe('resource');
-    }
+    expect(props.find(([k]) => k === 'gitCommitHelper.ai.baseUrl')?.[1].scope).toBe('machine');
+    expect(props.find(([k]) => k === 'gitCommitHelper.ai.model')?.[1].scope).toBe('machine');
+  });
+
+  it('语言与规范是 resource scope（可按仓库配置），language 默认 zh-CN', () => {
+    const props = manifest.contributes.configuration.flatMap((c) => Object.entries(c.properties));
+    expect(props.find(([k]) => k === 'gitCommitHelper.language')?.[1].scope).toBe('resource');
+    expect(props.find(([k]) => k === 'gitCommitHelper.instructions')?.[1].scope).toBe('resource');
     expect(props.find(([k]) => k === 'gitCommitHelper.language')?.[1].default).toBe('zh-CN');
   });
 
-  it('engines 要求 VS Code 1.75 以上', () => {
-    expect(manifest.engines.vscode).toBe('^1.75.0');
+  it('engines 要求 VS Code 1.82 以上（需要 Node 18 的全局 fetch 与 AbortSignal.timeout）', () => {
+    expect(manifest.engines.vscode).toBe('^1.82.0');
   });
 
   it('声明了 scm/inputBox 所需的 proposed API', () => {

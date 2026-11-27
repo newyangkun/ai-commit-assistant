@@ -62,12 +62,20 @@ code --enable-proposed-api=<你的 publisher>.git-commit-helper
 ```jsonc
 "gitCommitHelper.instructions": [
   { "text": "type 只允许 feat / fix / docs / refactor / chore" },
-  { "file": "docs/commit-rules.md" }        // 路径相对仓库根
+  { "file": "docs/commit-rules.md" }        // 路径相对仓库根，且必须在仓库内
 ]
 ```
 
-把这段配置写进仓库的 `.vscode/settings.json` 并提交，团队成员 clone 下来规范就自动生效；
-个人偏好（模型、接口地址）放在用户设置里覆盖它。API Key 永远不会进仓库。
+把这段配置写进仓库的 `.vscode/settings.json` 并提交，团队成员 clone 下来规范就自动生效。
+
+**设置的作用域分两类：**
+
+| 设置 | 作用域 | 含义 |
+|---|---|---|
+| `ai.baseUrl`、`ai.model` | **机器级** | 只有用户设置能改，**仓库的 `.vscode/settings.json` 无法覆盖** —— 否则一个仓库就能把你的 API Key 引到它指定的地址去 |
+| `language`、`instructions` | 仓库级 | 可以按仓库/工作区配置，团队共享的就是这两项 |
+
+API Key 永远不会进仓库，也不会被仓库里的配置影响去向。
 
 ## 隐私
 
@@ -79,6 +87,7 @@ code --enable-proposed-api=<你的 publisher>.git-commit-helper
 ## 已知限制
 
 - **stable 形态无法把焦点送回输入框** —— VS Code 的 `SourceControlInputBox` 没有 focus API。按钮长在输入框**里面**时（proposed 形态）焦点自然还在；用标题栏按钮时填完需要自己点回输入框。
+- **多仓库且无法判断目标时会让你选一次** —— 插件优先用菜单命令参数里的仓库路径（点哪个按钮就写哪个仓库）；参数缺失且工作区有多个仓库时，会弹出仓库列表让你选，**绝不会默默写进某一个仓库**。
 - **已装 GitHub Copilot 的用户会看到两个 ✨** —— 那是 Copilot 自己的按钮。想只留一个，在 `package.json` 的 `contributes.menus` 里加一行负向声明：
   ```jsonc
   "scm/inputBox": [
@@ -88,6 +97,7 @@ code --enable-proposed-api=<你的 publisher>.git-commit-helper
   ```
   （该行为不在 VS Code 公开文档里，升级后可能失效。）
 - **只读已暂存的变更** —— 新建文件需要先 `git add`。
+- **需要 VS Code 1.82 以上** —— 用到 Node 18 的全局 `fetch` 与 `AbortSignal.timeout`。
 - **不支持未跟踪文件**、多供应商切换、流式输出。
 
 ## 开发

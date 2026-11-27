@@ -26,6 +26,10 @@ interface GitApi {
   repositories: GitApiRepository[];
 }
 
+interface GitExtensionExports {
+  getAPI(version: 1): GitApi;
+}
+
 /**
  * 仓库枚举走 git 扩展 API；diff 内容走 git CLI。
  *
@@ -35,16 +39,24 @@ interface GitApi {
 export class GitService {
   constructor(private readonly gitPath: string = 'git') {}
 
-  /** 列出当前工作区里的 Git 仓库；git 扩展不可用时返回空数组 */
-  listRepositories(): GitRepository[] {
+  /**
+   * 列出当前工作区里的 Git 仓库；git 扩展不可用时返回空数组。
+   *
+   * 扩展在激活前 `exports` 是 undefined，所以要先 `activate()` —— 否则会把
+   * 「还没激活」误报成「没有仓库」。
+   */
+  async listRepositories(): Promise<GitRepository[]> {
     try {
-      const extension = vscode.extensions.getExtension(GIT_EXTENSION_ID);
+      const extension = vscode.extensions.getExtension<GitExtensionExports | undefined>(
+        GIT_EXTENSION_ID,
+      );
       if (!extension) {
         return [];
       }
 
-      const api = extension.exports.getAPI(1) as GitApi;
-      const repositories = api.repositories ?? [];
+      const exports = extension.exports ?? (await extension.activate());
+      const api = exports?.getAPI(1);
+      const repositories = api?.repositories ?? [];
 
       return repositories.map((repository) => ({
         rootUri: repository.rootUri,

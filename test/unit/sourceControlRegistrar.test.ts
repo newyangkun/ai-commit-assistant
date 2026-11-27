@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExtensionContext } from 'vscode';
-import { __getRegisteredCommands, __resetMocks, __setActiveEditor, mockUri } from '../mocks/vscode';
+import { __getRegisteredCommands, __resetMocks, mockUri } from '../mocks/vscode';
 import { registerSourceControlCommands } from '../../src/scm/SourceControlRegistrar';
 
 const fakeContext = { subscriptions: [] } as unknown as ExtensionContext;
@@ -19,17 +19,25 @@ describe('registerSourceControlCommands', () => {
     expect(commands).toContain('gitCommitHelper.configure');
   });
 
-  it('执行生成命令时把活动编辑器的目录传进去', async () => {
+  it('优先使用命令参数里的仓库路径', async () => {
     const generate = vi.fn(async (): Promise<void> => undefined);
     registerSourceControlCommands(fakeContext, { generate });
-    __setActiveEditor(mockUri('/repo/src/a.ts'));
 
-    await vscodeExecute('gitCommitHelper.generateCommitMessage');
+    await vscodeExecute('gitCommitHelper.generateCommitMessage', mockUri('/repo-b'));
 
-    expect(generate).toHaveBeenCalledWith('/repo/src/a.ts');
+    expect(generate).toHaveBeenCalledWith('/repo-b');
   });
 
-  it('没有活动编辑器时传 undefined', async () => {
+  it('命令参数是带 rootUri 的对象时也能取到仓库路径', async () => {
+    const generate = vi.fn(async (): Promise<void> => undefined);
+    registerSourceControlCommands(fakeContext, { generate });
+
+    await vscodeExecute('gitCommitHelper.generateCommitMessage', { rootUri: mockUri('/repo-c') });
+
+    expect(generate).toHaveBeenCalledWith('/repo-c');
+  });
+
+  it('没有命令参数时传 undefined', async () => {
     const generate = vi.fn(async (): Promise<void> => undefined);
     registerSourceControlCommands(fakeContext, { generate });
 
@@ -45,7 +53,7 @@ describe('registerSourceControlCommands', () => {
   });
 });
 
-async function vscodeExecute(id: string): Promise<void> {
+async function vscodeExecute(id: string, ...args: unknown[]): Promise<void> {
   const { commands } = await import('../mocks/vscode');
-  await commands.executeCommand(id);
+  await commands.executeCommand(id, ...args);
 }

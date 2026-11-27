@@ -6,7 +6,7 @@
   "version": "0.0.1",
   "license": "MIT",
   "engines": {
-    "vscode": "^1.75.0"
+    "vscode": "^1.82.0"
   },
   "categories": [
     "Other"
@@ -79,12 +79,12 @@
         "properties": {
           "gitCommitHelper.ai.baseUrl": {
             "type": "string",
-            "scope": "resource",
+            "scope": "machine",
             "markdownDescription": "OpenAI 兼容接口的基地址。插件会在其后拼接 `/chat/completions`，例如 `https://api.example.com/v1`。"
           },
           "gitCommitHelper.ai.model": {
             "type": "string",
-            "scope": "resource",
+            "scope": "machine",
             "markdownDescription": "模型名，例如 `gpt-4o-mini`。由你使用的服务决定，插件不写死任何模型。"
           },
           "gitCommitHelper.language": {

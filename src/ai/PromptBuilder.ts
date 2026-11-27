@@ -65,8 +65,13 @@ export class PromptBuilder {
       throw new UserFacingError('未指定仓库根目录，无法解析规范文件');
     }
 
+    const uri = vscode.Uri.joinPath(repoRoot, file);
+    if (!isInside(repoRoot.fsPath, uri.fsPath)) {
+      // `instructions` 可能来自仓库的 .vscode/settings.json，不能让它读到仓库之外的文件
+      throw new UserFacingError(`规范文件必须位于仓库内：${file}`);
+    }
+
     try {
-      const uri = vscode.Uri.joinPath(repoRoot, file);
       const content = await this.fs.readFile(uri);
       return new TextDecoder().decode(content);
     } catch (error) {
@@ -76,4 +81,14 @@ export class PromptBuilder {
       );
     }
   }
+}
+
+/** 目标路径是否位于根目录之内 */
+function isInside(root: string, target: string): boolean {
+  const normalizedRoot = root.replace(/\\/g, '/').replace(/\/+$/, '');
+  const normalizedTarget = target.replace(/\\/g, '/');
+  return (
+    normalizedTarget === normalizedRoot ||
+    normalizedTarget.startsWith(`${normalizedRoot}/`)
+  );
 }

@@ -129,7 +129,11 @@ export class OpenAICompatibleProvider implements LlmProvider {
   }
 
   private toRequestError(error: unknown): { error: UserFacingError; retryable: boolean } {
-    if (error instanceof Error && error.name === 'AbortError') {
+    // AbortSignal.timeout() 抛出的是 TimeoutError，手动 abort 才是 AbortError
+    if (
+      error instanceof Error &&
+      (error.name === 'AbortError' || error.name === 'TimeoutError')
+    ) {
       return { error: new UserFacingError('AI 接口调用超时'), retryable: true };
     }
     return {

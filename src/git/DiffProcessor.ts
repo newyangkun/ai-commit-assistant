@@ -38,14 +38,21 @@ const REDACTIONS: Array<{ pattern: RegExp; replacement: string }> = [
   { pattern: /\bgh[pousr]_[A-Za-z0-9]{16,}\b/g, replacement: '***TOKEN***' },
   { pattern: /\b(Bearer)\s+[A-Za-z0-9._~+/=-]{10,}/gi, replacement: '$1 ***' },
   {
-    // 只在值足够长（≥8 字符）时才脱敏，避免把 `token: string` 这类类型声明也抹掉
+    // 键名整体匹配，覆盖 ACCESS_TOKEN / CLIENT_SECRET / DB_PASSWORD / SECRET_KEY /
+    // npm_token 这类环境变量写法。值必须够长（≥8 字符）才脱敏，避免把 `token: string`
+    // 这类类型声明也抹掉。
     pattern:
-      /\b(password|passwd|secret|token|api[_-]?key|access[_-]?key)\s*[:=]\s*["']?([^\s"',;]{8,})/gi,
-    replacement: '$1: ***',
+      /([A-Za-z0-9_.-]*(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|credential|private[_-]?key)[A-Za-z0-9_.-]*)(\s*[:=]\s*)["']?([^\s"',;]{8,})/gi,
+    replacement: '$1$2***',
   },
   {
     pattern: /aws_secret_access_key\s*[:=]\s*[^\s"',;]+/gi,
     replacement: 'aws_secret_access_key: ***',
+  },
+  {
+    // 带凭据的连接串：postgres://user:password@host/db
+    pattern: /(\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:)([^\s/@]+)(@)/gi,
+    replacement: '$1***$3',
   },
 ];
 

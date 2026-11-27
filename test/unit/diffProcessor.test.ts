@@ -106,6 +106,46 @@ describe('DiffProcessor.process', () => {
     expect(result.text).not.toContain('sk-abcdefghijklmnopqrstuvwxyz1234');
   });
 
+  it('脱敏以下划线分隔的环境变量名', () => {
+    const raw = block('.env', [
+      '+ACCESS_TOKEN=ya29.a0AfH6SMBxExampleTokenValue',
+      '+AUTH_TOKEN=hunter2hunter2hunter2',
+      '+CLIENT_SECRET=xyz9876543210abcdef',
+      '+REFRESH_TOKEN=rt_1234567890abcdefghij',
+      '+SESSION_SECRET=s3cr3tcookievalue12345',
+      '+SECRET_KEY=abcd1234efgh5678',
+      '+DB_PASSWORD=letmein12345',
+      '+PRIVATE_TOKEN=priv_abc123def456ghi789',
+      '+SLACK_TOKEN=xoxb-1234567890-abcdefghijkl',
+      '+npm_token=npm_abcdefghijklmnopqrstuvwxyz12',
+    ]);
+
+    const result = new DiffProcessor().process(raw);
+
+    for (const secret of [
+      'ya29.a0AfH6SMBxExampleTokenValue',
+      'hunter2hunter2hunter2',
+      'xyz9876543210abcdef',
+      'rt_1234567890abcdefghij',
+      's3cr3tcookievalue12345',
+      'abcd1234efgh5678',
+      'letmein12345',
+      'priv_abc123def456ghi789',
+      'xoxb-1234567890-abcdefghijkl',
+      'npm_abcdefghijklmnopqrstuvwxyz12',
+    ]) {
+      expect(result.text, `${secret} 应被脱敏`).not.toContain(secret);
+    }
+  });
+
+  it('脱敏带凭据的连接 URL', () => {
+    const raw = block('.env', ['+DATABASE_URL=postgres://user:sup3rs3cret@db.example.com/app']);
+
+    const result = new DiffProcessor().process(raw);
+
+    expect(result.text).not.toContain('sup3rs3cret');
+  });
+
   it('不过度脱敏：短值的类型声明保持原样', () => {
     const raw = block('types.ts', ['+const token: string = x;']);
 
