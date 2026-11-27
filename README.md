@@ -102,6 +102,15 @@ API Key 永远不会进仓库，也不会被仓库里的配置影响去向。
 
 ## 开发
 
+### 本地跑起来（开发模式）
+
+在 VS Code 里按 <kbd>F5</kbd> 即可启动扩展开发宿主（`.vscode/launch.json` 已配好，会自动先构建）。
+新弹出的窗口里就是插件本体：命令面板执行 `Git Commit Helper: 设置接口与密钥` 填好接口与密钥，
+在一个 git 仓库里暂存改动后点输入框旁的 ✨ 即可。
+
+> WSL 用户注意：一定要用 **Remote - WSL** 打开本项目（Windows 侧没装 Git，扩展需要执行
+> `git diff --cached`）。完整步骤见仓库里的 `docs/how-to-test-locally.md`。
+
 ```bash
 npm install       # 安装依赖
 npm run build     # esbuild 打包到 dist/
