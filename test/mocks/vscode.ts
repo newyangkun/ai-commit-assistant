@@ -89,6 +89,7 @@ interface MockState {
   shownErrors: string[];
   shownInfos: string[];
   extensions: Map<string, unknown>;
+  files: Map<string, string | Error>;
   quickPickResult: unknown;
   inputBoxResult: string | undefined;
 }
@@ -103,6 +104,7 @@ const state: MockState = {
   shownErrors: [],
   shownInfos: [],
   extensions: new Map(),
+  files: new Map(),
   quickPickResult: undefined,
   inputBoxResult: undefined,
 };
@@ -124,6 +126,13 @@ export const workspace = {
   },
   fs: {
     async readFile(uri: Uri): Promise<Uint8Array> {
+      const preset = state.files.get(uri.fsPath);
+      if (preset !== undefined) {
+        if (preset instanceof Error) {
+          throw preset;
+        }
+        return Buffer.from(preset, 'utf8');
+      }
       return fs.readFile(uri.fsPath);
     },
   },
@@ -230,6 +239,7 @@ export function __resetMocks(): void {
   state.shownErrors = [];
   state.shownInfos = [];
   state.extensions.clear();
+  state.files.clear();
   state.quickPickResult = undefined;
   state.inputBoxResult = undefined;
 }
@@ -284,4 +294,12 @@ export function __setExtension(id: string, exports: unknown): void {
 /** 触发一次配置变更事件 */
 export function __fireConfigurationChange(): void {
   configurationChanged.fire({ affectsConfiguration: () => true });
+}
+
+/**
+ * 预设某个文件的内容 —— 传 Error 表示读取该文件时失败。
+ * 未预设的文件会真的从磁盘读取。
+ */
+export function __setFileContent(path: string, content: string | Error): void {
+  state.files.set(path, content);
 }

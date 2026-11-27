@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import * as vscode from 'vscode';
+import { mockUri } from '../mocks/vscode';
 import type { CommitInput } from '../../src/core/types';
 import { OpenAICompatibleProvider } from '../../src/ai/OpenAICompatibleProvider';
+import { PromptBuilder } from '../../src/ai/PromptBuilder';
 
 interface FakeResponse {
   status?: number;
@@ -125,6 +128,30 @@ describe('OpenAICompatibleProvider', () => {
     };
     expect(body.model).toBe('my-model');
     expect(body.messages.some((m) => m.content.includes('a.ts'))).toBe(true);
+  });
+
+  it('使用注入的 system 提示词（与真实 PromptBuilder 联通）', async () => {
+    const fetchMock = fakeFetch([
+      { status: 200, body: { choices: [{ message: { content: 'x' } }] } },
+    ]);
+    const promptBuilder = new PromptBuilder(vscode.workspace.fs);
+
+    await new OpenAICompatibleProvider(
+      'https://api.example.com/v1',
+      'my-model',
+      'sk-test',
+      {},
+      {
+        fetchImpl: fetchMock.impl,
+        buildSystemPrompt: (i) => promptBuilder.buildSystemPrompt(i, mockUri('/repo')),
+      },
+    ).generateCommitMessage(input);
+
+    const body = JSON.parse(fetchMock.calls[0].init.body as string) as {
+      messages: Array<{ role: string; content: string }>;
+    };
+    expect(body.messages[0].role).toBe('system');
+    expect(body.messages[0].content).toContain('type(scope): subject');
   });
 
   it('非 2xx 响应报错，消息含状态码且不含 API Key', async () => {
