@@ -97,7 +97,7 @@
 
 **Notes:**
 - `package.json` 的 `contributes.menus` 同时写 `scm/inputBox`、`scm/repository`、`scm/title` 三处，全部指向同一条命令 `gitCommitHelper.generateCommitMessage`；`enabledApiProposals: ["contribSourceControlInputBoxMenu"]` 写在源 manifest 里（Task 2 的脚本负责在 stable 变体里剥掉）。
-- `test/mocks/vscode.ts` 必须导出（供后续所有任务使用）：`workspace.getConfiguration(section, scopeUri?)`、`workspace.fs.readFile(uri)`、`window.showErrorMessage`、`window.showInformationMessage`、`window.createOutputChannel`、`secrets.get/store/delete`、`commands.registerCommand/executeCommand`、`extensions.getExtension`、`Uri.file`、`ThemeIcon`、`EventEmitter`、`Disposable`、`version`；以及测试钩子 `__resetMocks()`、`__setConfiguration(obj)`、`__setRepositories(repos)`、`__setSecret(key, value)`、`__getRegisteredCommands()`。
+- `test/mocks/vscode.ts` 必须导出（供后续所有任务使用）：`workspace.getConfiguration(section, scopeUri?)`、`workspace.fs.readFile(uri)`、`workspace.onDidChangeConfiguration`、`window.showErrorMessage`、`window.showInformationMessage`、`window.showInputBox`、`window.showQuickPick`、`window.createOutputChannel`、`window.activeTextEditor`、`mockSecretStorage`（**SecretStorage 的测试替身** —— 真实的 vscode API 没有全局 `vscode.secrets`，只能从 `context.secrets` 取得）、`commands.registerCommand/executeCommand`、`extensions.getExtension`、`Uri.file`、`Uri.joinPath`、`ThemeIcon`、`EventEmitter`、`Disposable`、`version`；以及测试钩子 `__resetMocks()`、`__setConfiguration(obj)`、`__setRepositories(repos)`、`__setSecret(key, value)`、`__getRegisteredCommands()`、`__setActiveEditor(uri)`、`__fireConfigurationChange()`、`__getShownErrors()`、`__getShownInfos()`、`__getOutputLines(name)`、`__setExtension(id, exports)`。
 - `vitest.config.ts` 里设 `resolve.alias.vscode` 指向 `test/mocks/vscode.ts`，`test.include` 覆盖 `test/**/*.test.ts`。
 
 - [ ] **Step 1: 写 manifest 契约测试（先失败）**
@@ -238,8 +238,8 @@ git commit -m "feat: stable / proposed 双变体打包脚本"
   }
   export class ConfigurationService {
     constructor(private readonly secrets: vscode.SecretStorage, private readonly scope?: vscode.Uri) {}
-    get(): ResolvedConfig;
-    hasRequiredValues(): boolean;          // baseUrl 与 model 均非空
+    get(scope?: vscode.Uri): ResolvedConfig;          // 生效 scope = scope ?? 构造时的 scope（按仓库解析）
+    hasRequiredValues(scope?: vscode.Uri): boolean;   // baseUrl 与 model 均非空
     getApiKey(): Promise<string | undefined>;
     setApiKey(key: string): Promise<void>;
     onDidChange(listener: () => void): vscode.Disposable;
