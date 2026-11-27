@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+interface CommandContribution {
+  command: string;
+  title: string;
+  icon?: string;
+}
+
+interface MenuContribution {
+  command: string;
+  when?: string;
+  group?: string;
+}
+
+interface ConfigurationContribution {
+  title?: string;
+  properties: Record<string, { scope?: string; type?: string; default?: unknown }>;
+}
+
+interface Manifest {
+  engines: { vscode: string };
+  enabledApiProposals?: string[];
+  contributes: {
+    commands: CommandContribution[];
+    menus: Record<string, MenuContribution[]>;
+    configuration: ConfigurationContribution[];
+  };
+}
+
+const manifest = JSON.parse(
+  readFileSync(resolve(process.cwd(), 'package.json'), 'utf8'),
+) as Manifest;
+
+const GENERATE_COMMAND = 'gitCommitHelper.generateCommitMessage';
+const EXPECTED_CONFIG_KEYS = [
+  'gitCommitHelper.ai.baseUrl',
+  'gitCommitHelper.ai.model',
+  'gitCommitHelper.language',
+  'gitCommitHelper.instructions',
+];
+
+describe('manifest 契约', () => {
+  it('声明了生成 commit message 的命令，且带 sparkle 图标', () => {
+    const command = manifest.contributes.commands.find((c) => c.command === GENERATE_COMMAND);
+    expect(command).toBeDefined();
+    expect(command?.icon).toBe('$(sparkle)');
+    expect(command?.title.startsWith('Git Commit Helper')).toBe(true);
+  });
+
+  it('三个菜单挂载点都指向同一条命令，且限定为 git 仓库', () => {
+    for (const menuId of ['scm/inputBox', 'scm/repository', 'scm/title']) {
+      const entries = manifest.contributes.menus[menuId] ?? [];
+      const entry = entries.find((e) => e.command === GENERATE_COMMAND);
+      expect(entry, `${menuId} 应贡献 ${GENERATE_COMMAND}`).toBeDefined();
+      expect(entry?.when).toContain('scmProvider == git');
+    }
+  });
+
+  it('菜单里引用的命令都已在 contributes.commands 中声明', () => {
+    const declared = new Set(manifest.contributes.commands.map((c) => c.command));
+    for (const [menuId, entries] of Object.entries(manifest.contributes.menus)) {
+      for (const entry of entries) {
+        if (entry.command.startsWith('-')) {
+          continue; // 负向声明：用于隐藏其它扩展的命令，不需要自己声明
+        }
+        expect(declared.has(entry.command), `${menuId} 引用了未声明的命令 ${entry.command}`).toBe(true);
+      }
+    }
+  });
+
+  it('配置项恰好是约定的 4 个', () => {
+    const keys = manifest.contributes.configuration.flatMap((c) => Object.keys(c.properties));
+    expect(keys.sort()).toEqual([...EXPECTED_CONFIG_KEYS].sort());
+  });
+
+  it('四个配置项都是 resource scope，language 默认 zh-CN', () => {
+    const props = manifest.contributes.configuration.flatMap((c) => Object.entries(c.properties));
+    for (const [key, value] of props) {
+      expect(value.scope, `${key} 应为 resource scope`).toBe('resource');
+    }
+    expect(props.find(([k]) => k === 'gitCommitHelper.language')?.[1].default).toBe('zh-CN');
+  });
+
+  it('engines 要求 VS Code 1.75 以上', () => {
+    expect(manifest.engines.vscode).toBe('^1.75.0');
+  });
+
+  it('声明了 scm/inputBox 所需的 proposed API', () => {
+    expect(manifest.enabledApiProposals).toContain('contribSourceControlInputBoxMenu');
+  });
+});

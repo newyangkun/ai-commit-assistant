@@ -1,0 +1,14 @@
+.worktrees/**
+.superpowers/**
+src/**
+test/**
+scripts/**
+tsconfig.json
+tsconfig.build.json
+esbuild.mjs
+vitest.config.ts
+eslint.config.mjs
+eslint.config.js
+.gitignore
+**/*.map
+**/*.ts

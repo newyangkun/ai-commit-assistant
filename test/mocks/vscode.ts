@@ -1,0 +1,254 @@
+import { promises as fs } from 'node:fs';
+
+/**
+ * 手写的 `vscode` 模块 mock。
+ *
+ * vitest.config.ts 里把 `vscode` 别名指向本文件，因此 `import * as vscode from 'vscode'`
+ * 在测试运行时解析到这里；类型检查仍走 @types/vscode。
+ */
+
+export class Uri {
+  private constructor(
+    readonly fsPath: string,
+    readonly scheme: string = 'file',
+  ) {}
+
+  static file(p: string): Uri {
+    return new Uri(p);
+  }
+
+  static parse(value: string): Uri {
+    return new Uri(value.replace(/^file:\/\//, ''));
+  }
+
+  static joinPath(base: Uri, ...segments: string[]): Uri {
+    return new Uri([base.fsPath, ...segments].join('/'));
+  }
+
+  get path(): string {
+    return this.fsPath;
+  }
+
+  toString(): string {
+    return `${this.scheme}://${this.fsPath}`;
+  }
+}
+
+export class Disposable {
+  constructor(private readonly onDispose: () => void = () => undefined) {}
+
+  dispose(): void {
+    this.onDispose();
+  }
+
+  static from(...items: Array<{ dispose(): unknown }>): Disposable {
+    return new Disposable(() => items.forEach((item) => item.dispose()));
+  }
+}
+
+export class EventEmitter<T> {
+  private listeners: Array<(e: T) => void> = [];
+
+  readonly event = (listener: (e: T) => void): Disposable => {
+    this.listeners.push(listener);
+    return new Disposable(() => {
+      this.listeners = this.listeners.filter((l) => l !== listener);
+    });
+  };
+
+  fire(e: T): void {
+    for (const listener of [...this.listeners]) {
+      listener(e);
+    }
+  }
+
+  dispose(): void {
+    this.listeners = [];
+  }
+}
+
+export class ThemeIcon {
+  constructor(readonly id: string) {}
+}
+
+export const version = '1.75.0';
+
+export interface MockRepository {
+  rootUri: Uri;
+  inputBox: { value: string };
+}
+
+interface MockState {
+  configuration: Record<string, Record<string, unknown>>;
+  secrets: Map<string, string>;
+  repositories: MockRepository[];
+  commands: Map<string, (...args: unknown[]) => unknown>;
+  activeEditor: { document: { uri: Uri } } | undefined;
+  outputChannels: Map<string, string[]>;
+  shownErrors: string[];
+  shownInfos: string[];
+  extensions: Map<string, unknown>;
+  quickPickResult: unknown;
+  inputBoxResult: string | undefined;
+}
+
+const state: MockState = {
+  configuration: {},
+  secrets: new Map(),
+  repositories: [],
+  commands: new Map(),
+  activeEditor: undefined,
+  outputChannels: new Map(),
+  shownErrors: [],
+  shownInfos: [],
+  extensions: new Map(),
+  quickPickResult: undefined,
+  inputBoxResult: undefined,
+};
+
+export const workspace = {
+  getConfiguration(section: string) {
+    return {
+      get<T>(key: string, defaultValue?: T): T | undefined {
+        const bag = state.configuration[section] ?? {};
+        return (key in bag ? bag[key] : defaultValue) as T | undefined;
+      },
+      async update(key: string, value: unknown): Promise<void> {
+        state.configuration[section] = { ...(state.configuration[section] ?? {}), [key]: value };
+      },
+    };
+  },
+  fs: {
+    async readFile(uri: Uri): Promise<Uint8Array> {
+      return fs.readFile(uri.fsPath);
+    },
+  },
+  onDidChangeConfiguration: new EventEmitter<{ affectsConfiguration(section: string): boolean }>().event,
+};
+
+export const window = {
+  get activeTextEditor(): { document: { uri: Uri } } | undefined {
+    return state.activeEditor;
+  },
+  async showErrorMessage(message: string): Promise<undefined> {
+    state.shownErrors.push(message);
+    return undefined;
+  },
+  async showInformationMessage(message: string): Promise<undefined> {
+    state.shownInfos.push(message);
+    return undefined;
+  },
+  async showInputBox(options?: { prompt?: string; value?: string; password?: boolean }): Promise<string | undefined> {
+    void options;
+    return state.inputBoxResult;
+  },
+  async showQuickPick(): Promise<unknown> {
+    return state.quickPickResult;
+  },
+  createOutputChannel(name: string) {
+    const lines: string[] = [];
+    state.outputChannels.set(name, lines);
+    return {
+      name,
+      appendLine(line: string): void {
+        lines.push(line);
+      },
+      append(text: string): void {
+        lines.push(text);
+      },
+      clear(): void {
+        lines.length = 0;
+      },
+      show(): void {},
+      hide(): void {},
+      dispose(): void {},
+    };
+  },
+};
+
+export const secrets = {
+  async get(key: string): Promise<string | undefined> {
+    return state.secrets.get(key);
+  },
+  async store(key: string, value: string): Promise<void> {
+    state.secrets.set(key, value);
+  },
+  async delete(key: string): Promise<void> {
+    state.secrets.delete(key);
+  },
+};
+
+export const commands = {
+  registerCommand(id: string, callback: (...args: unknown[]) => unknown): Disposable {
+    state.commands.set(id, callback);
+    return new Disposable(() => state.commands.delete(id));
+  },
+  async executeCommand(id: string, ...args: unknown[]): Promise<unknown> {
+    const callback = state.commands.get(id);
+    if (!callback) {
+      throw new Error(`命令未注册: ${id}`);
+    }
+    return callback(...args);
+  },
+};
+
+export const extensions = {
+  getExtension(id: string): unknown {
+    return state.extensions.get(id);
+  },
+};
+
+// ---------------------------------------------------------------------------
+// 测试钩子
+// ---------------------------------------------------------------------------
+
+export function __resetMocks(): void {
+  state.configuration = {};
+  state.secrets.clear();
+  state.repositories = [];
+  state.commands.clear();
+  state.activeEditor = undefined;
+  state.outputChannels.clear();
+  state.shownErrors = [];
+  state.shownInfos = [];
+  state.extensions.clear();
+  state.quickPickResult = undefined;
+  state.inputBoxResult = undefined;
+}
+
+/** 设置某个 section 的配置项（键名相对 section，如 `ai.baseUrl`） */
+export function __setConfiguration(values: Record<string, unknown>, section = 'gitCommitHelper'): void {
+  state.configuration[section] = { ...(state.configuration[section] ?? {}), ...values };
+}
+
+export function __setRepositories(repositories: MockRepository[]): void {
+  state.repositories = repositories;
+}
+
+export function __setSecret(key: string, value: string): void {
+  state.secrets.set(key, value);
+}
+
+export function __getRegisteredCommands(): string[] {
+  return [...state.commands.keys()];
+}
+
+export function __setActiveEditor(uri: Uri | undefined): void {
+  state.activeEditor = uri ? { document: { uri } } : undefined;
+}
+
+export function __getShownErrors(): string[] {
+  return [...state.shownErrors];
+}
+
+export function __getShownInfos(): string[] {
+  return [...state.shownInfos];
+}
+
+export function __getOutputLines(name: string): string[] {
+  return [...(state.outputChannels.get(name) ?? [])];
+}
+
+export function __setExtension(id: string, exports: unknown): void {
+  state.extensions.set(id, exports);
+}

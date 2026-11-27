@@ -1,0 +1,136 @@
+{
+  "name": "git-commit-helper",
+  "displayName": "Git Commit Helper",
+  "description": "根据暂存区的 Git 变更，用你配置的 OpenAI 兼容接口生成 commit message，并直接填入 Source Control 的提交输入框。",
+  "publisher": "placeholder",
+  "version": "0.0.1",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "git",
+    "commit",
+    "conventional commits",
+    "ai"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "enabledApiProposals": [
+    "contribSourceControlInputBoxMenu"
+  ],
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "package": "node scripts/build-package.mjs stable",
+    "package:proposed": "node scripts/build-package.mjs proposed"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "gitCommitHelper.generateCommitMessage",
+        "title": "Git Commit Helper: 生成 Commit Message",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "gitCommitHelper.configure",
+        "title": "Git Commit Helper: 设置接口与密钥",
+        "icon": "$(gear)"
+      }
+    ],
+    "menus": {
+      "scm/inputBox": [
+        {
+          "command": "gitCommitHelper.generateCommitMessage",
+          "when": "scmProvider == git"
+        }
+      ],
+      "scm/repository": [
+        {
+          "command": "gitCommitHelper.generateCommitMessage",
+          "when": "scmProvider == git",
+          "group": "navigation@10"
+        }
+      ],
+      "scm/title": [
+        {
+          "command": "gitCommitHelper.generateCommitMessage",
+          "when": "scmProvider == git",
+          "group": "navigation@10"
+        }
+      ]
+    },
+    "configuration": [
+      {
+        "title": "Git Commit Helper",
+        "properties": {
+          "gitCommitHelper.ai.baseUrl": {
+            "type": "string",
+            "scope": "resource",
+            "markdownDescription": "OpenAI 兼容接口的基地址。插件会在其后拼接 `/chat/completions`，例如 `https://api.example.com/v1`。"
+          },
+          "gitCommitHelper.ai.model": {
+            "type": "string",
+            "scope": "resource",
+            "markdownDescription": "模型名，例如 `gpt-4o-mini`。由你使用的服务决定，插件不写死任何模型。"
+          },
+          "gitCommitHelper.language": {
+            "type": "string",
+            "scope": "resource",
+            "enum": [
+              "zh-CN",
+              "en"
+            ],
+            "enumDescriptions": [
+              "生成中文 commit message",
+              "Generate commit messages in English"
+            ],
+            "default": "zh-CN",
+            "markdownDescription": "生成 commit message 使用的语言。"
+          },
+          "gitCommitHelper.instructions": {
+            "type": "array",
+            "scope": "resource",
+            "default": [],
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "description": "一条直接拼进提示词的规则"
+                },
+                "file": {
+                  "type": "string",
+                  "description": "相对仓库根目录的文件路径，文件内容作为规则拼进提示词"
+                }
+              }
+            },
+            "markdownDescription": "团队提交规范。每条规则可用 `{ \"text\": \"...\" }` 直接写内容，或用 `{ \"file\": \"docs/commit-rules.md\" }` 指向仓库里的文件（路径相对仓库根）—— 后者适合把规范提交进 git，让团队共享。"
+          }
+        }
+      }
+    ]
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/vscode": "^1.75.0",
+    "@vscode/vsce": "^3.2.1",
+    "esbuild": "^0.24.0",
+    "eslint": "^9.17.0",
+    "typescript": "^5.6.0",
+    "typescript-eslint": "^8.18.0",
+    "vitest": "^2.1.8"
+  }
+}
