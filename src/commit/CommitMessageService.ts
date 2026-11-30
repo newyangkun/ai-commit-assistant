@@ -54,21 +54,28 @@ export class CommitMessageService {
         return;
       }
 
-      const rawDiff = await this.gitService.getStagedDiff(repository.rootUri);
+      // 优先用暂存区；暂存区为空时改用工作区的改动（未暂存的修改 + 未跟踪文件）
+      let rawDiff = await this.gitService.getStagedDiff(repository.rootUri);
+      let source = '暂存区';
       if (rawDiff.trim() === '') {
-        this.ui.showInfo('没有已暂存的变更，请先 stage 文件');
+        rawDiff = await this.gitService.getWorkingTreeDiff(repository.rootUri);
+        source = '工作区';
+      }
+
+      if (rawDiff.trim() === '') {
+        this.ui.showInfo('没有检测到变更（暂存区和工作区都是空的）');
         return;
       }
 
       const diff = this.diffProcessor.process(rawDiff);
       if (diff.text.trim() === '') {
-        this.ui.showInfo('暂存区的变更都被过滤掉了（均为二进制文件或生成物），没有可提交的内容');
+        this.ui.showInfo('变更都被过滤掉了（均为二进制文件或生成物），没有可提交的内容');
         return;
       }
 
       const apiKey = await this.config.getApiKey();
       if (!this.config.hasRequiredValues(repository.rootUri) || !apiKey) {
-        this.ui.showError('请先执行「Git Commit Helper: 设置接口与密钥」');
+        this.ui.showError('请先执行「AI Commit Assistant: 设置接口与密钥」');
         return;
       }
 
@@ -96,7 +103,7 @@ export class CommitMessageService {
       const message = this.responseParser.parse(candidates[0]);
       this.sourceControl.fill(repository, message);
       this.logger.log(
-        `已生成 commit message（模型 ${config.model}，耗时 ${Date.now() - startedAt}ms）`,
+        `已生成 commit message（模型 ${config.model}，耗时 ${Date.now() - startedAt}ms，数据来自${source}）`,
       );
     } catch (error) {
       if (error instanceof UserFacingError) {

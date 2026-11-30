@@ -20,6 +20,7 @@ import { UserInteraction } from '../../src/ui/UserInteraction';
 import { Logger } from '../../src/util/logger';
 import { mockSecretStorage } from '../mocks/vscode';
 import type { LlmProvider } from '../../src/ai/LlmProvider';
+import type { CommitInput } from '../../src/core/types';
 
 const REPO_PATH = '/repo';
 
@@ -35,11 +36,13 @@ interface Harness {
   service: CommitMessageService;
   generateCommitMessage: ReturnType<typeof vi.fn>;
   inputBoxes: Map<string, { value: string }>;
+  sentDiffs: string[];
 }
 
 function createHarness(
   options: {
     stagedDiff?: string;
+    workingTreeDiff?: string;
     candidates?: string[];
     providerError?: Error;
     baseUrl?: string;
@@ -50,6 +53,7 @@ function createHarness(
 ): Harness {
   const {
     stagedDiff = 'diff --git a/a.ts b/a.ts\n+const a = 1;',
+    workingTreeDiff = '',
     candidates = ['feat: generated'],
     providerError,
     baseUrl = 'https://api.example.com/v1',
@@ -78,8 +82,11 @@ function createHarness(
     });
   // 这个测试关注编排流程，diff 内容直接给固定值，不去真的跑 git
   gitService.getStagedDiff = async () => stagedDiff;
+  gitService.getWorkingTreeDiff = async () => workingTreeDiff;
 
-  const generateCommitMessage = vi.fn(async (): Promise<string[]> => {
+  const sentDiffs: string[] = [];
+  const generateCommitMessage = vi.fn(async (input: CommitInput): Promise<string[]> => {
+    sentDiffs.push(input.diff);
     if (providerError) {
       throw providerError;
     }
@@ -100,7 +107,7 @@ function createHarness(
     new Logger({ appendLine: () => undefined }),
   );
 
-  return { service, generateCommitMessage, inputBoxes };
+  return { service, generateCommitMessage, inputBoxes, sentDiffs };
 }
 
 describe('CommitMessageService.generate', () => {
@@ -117,14 +124,58 @@ describe('CommitMessageService.generate', () => {
     expect(harness.inputBoxes.get(REPO_PATH)?.value).toBe('feat: generated');
   });
 
-  it('暂存区为空时不调用 AI，并提示先 stage', async () => {
-    const harness = createHarness({ stagedDiff: '' });
+  it('暂存区为空且工作区也为空时不调用 AI', async () => {
+    const harness = createHarness({ stagedDiff: '', workingTreeDiff: '' });
 
     await harness.service.generate(REPO_PATH);
 
     expect(harness.generateCommitMessage).not.toHaveBeenCalled();
-    expect(__getShownInfos().join()).toContain('stage');
     expect(harness.inputBoxes.get(REPO_PATH)?.value).toBe('');
+  });
+
+  it('暂存区有内容时优先用暂存区，不会把工作区的改动混进来', async () => {
+    const harness = createHarness({
+      stagedDiff: 'diff --git a/staged.ts b/staged.ts\n+staged change',
+      workingTreeDiff: 'diff --git a/working.ts b/working.ts\n+working change',
+    });
+
+    await harness.service.generate(REPO_PATH);
+
+    expect(harness.sentDiffs[0]).toContain('staged.ts');
+    expect(harness.sentDiffs[0]).not.toContain('working.ts');
+  });
+
+  it('暂存区为空时改用工作区的改动', async () => {
+    const harness = createHarness({
+      stagedDiff: '',
+      workingTreeDiff: 'diff --git a/working.ts b/working.ts\n+working change',
+    });
+
+    await harness.service.generate(REPO_PATH);
+
+    expect(harness.generateCommitMessage).toHaveBeenCalledTimes(1);
+    expect(harness.sentDiffs[0]).toContain('working.ts');
+  });
+
+  it('暂存区为空但有未跟踪文件时也能生成', async () => {
+    const harness = createHarness({
+      stagedDiff: '',
+      workingTreeDiff: 'diff --git a/new.txt b/new.txt\n+brand new',
+    });
+
+    await harness.service.generate(REPO_PATH);
+
+    expect(harness.generateCommitMessage).toHaveBeenCalledTimes(1);
+    expect(harness.sentDiffs[0]).toContain('new.txt');
+  });
+
+  it('暂存区与工作区都没有内容时提示没有检测到变更', async () => {
+    const harness = createHarness({ stagedDiff: '', workingTreeDiff: '' });
+
+    await harness.service.generate(REPO_PATH);
+
+    expect(harness.generateCommitMessage).not.toHaveBeenCalled();
+    expect(__getShownInfos().join()).toContain('没有检测到变更');
   });
 
   it('变更全被过滤掉时不调用 AI', async () => {

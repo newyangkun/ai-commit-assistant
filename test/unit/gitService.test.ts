@@ -86,6 +86,52 @@ describe('GitService.getStagedDiff', () => {
     expect(diff).toContain('nested/b.txt');
   });
 
+  it('工作区 diff 包含未暂存的改动', async () => {
+    const repo = await createTempRepo({ 'a.txt': 'one\n' });
+    await writeFileInRepo(repo, 'a.txt', 'changed\n');
+
+    const diff = await new GitService().getWorkingTreeDiff(mockUri(repo));
+
+    expect(diff).toContain('a.txt');
+    expect(diff).toContain('+changed');
+  });
+
+  it('工作区 diff 包含未跟踪文件的内容', async () => {
+    const repo = await createTempRepo({ 'a.txt': 'one\n' });
+    await writeFileInRepo(repo, 'new.txt', 'brand new\n');
+
+    const diff = await new GitService().getWorkingTreeDiff(mockUri(repo));
+
+    expect(diff).toContain('new.txt');
+    expect(diff).toContain('+brand new');
+  });
+
+  it('工作区 diff 排除二进制未跟踪文件', async () => {
+    const repo = await createTempRepo({ 'a.txt': 'one\n' });
+    await writeFileInRepo(repo, 'blob.bin', 'a\u0000b\u0000c');
+
+    const diff = await new GitService().getWorkingTreeDiff(mockUri(repo));
+
+    expect(diff).not.toContain('blob.bin');
+  });
+
+  it('工作区 diff 排除被 gitignore 的文件', async () => {
+    const repo = await createTempRepo({ 'a.txt': 'one\n', '.gitignore': 'ignored.txt\n' });
+    await writeFileInRepo(repo, 'ignored.txt', 'nope\n');
+
+    const diff = await new GitService().getWorkingTreeDiff(mockUri(repo));
+
+    expect(diff).not.toContain('ignored.txt');
+  });
+
+  it('干净的工作区返回空字符串', async () => {
+    const repo = await createTempRepo({ 'a.txt': 'one\n' });
+
+    const diff = await new GitService().getWorkingTreeDiff(mockUri(repo));
+
+    expect(diff).toBe('');
+  });
+
   it('找不到 git 可执行文件时抛出可读错误', async () => {
     await expect(
       new GitService('/nonexistent/git-binary').getStagedDiff(mockUri('/tmp')),
