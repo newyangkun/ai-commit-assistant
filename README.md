@@ -121,6 +121,10 @@ npm run lint      # ESLint
 npm run package   # 生成 stable 变体 vsix
 ```
 
+## 反馈与参与
+
+源码、问题反馈都在 <https://github.com/newyangkun/ai-commit-assistant> —— 有 bug 或想要新功能，开个 issue 就行。
+
 ## License
 
 MIT

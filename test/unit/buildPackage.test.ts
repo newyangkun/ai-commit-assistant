@@ -77,6 +77,19 @@ describe('buildVariant', () => {
     }
   });
 
+  it('命令行模式会把图标一起复制过去（marketplace 页面要显示它）', () => {
+    const outDir = mkdtempSync(join(tmpdir(), 'ai-commit-assistant-'));
+    try {
+      execFileSync('node', ['scripts/build-package.mjs', 'stable', '--out-dir', outDir], {
+        cwd: process.cwd(),
+      });
+
+      expect(existsSync(join(outDir, 'media', 'icon.png'))).toBe(true);
+    } finally {
+      rmSync(outDir, { recursive: true, force: true });
+    }
+  });
+
   it('指定 --out-dir 时不写默认的 dist-package 目录（测试不污染工作区）', () => {
     const defaultManifest = resolve(process.cwd(), 'dist-package', 'package.json');
     // 比内容不够：脚本重写的字节完全相同，内容看不出来 —— 看修改时间

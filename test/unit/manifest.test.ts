@@ -26,6 +26,9 @@ interface Manifest {
   engines: { vscode: string };
   enabledApiProposals?: string[];
   scripts: Record<string, string>;
+  icon?: string;
+  repository?: { type: string; url: string };
+  bugs?: { url: string };
   contributes: {
     commands: CommandContribution[];
     menus: Record<string, MenuContribution[]>;
@@ -109,5 +112,18 @@ describe('manifest 契约', () => {
   it('打包脚本先构建再打包（否则会静默打出上一版的旧代码）', () => {
     expect(manifest.scripts.package).toMatch(/^npm run build &&/);
     expect(manifest.scripts['package:proposed']).toMatch(/^npm run build &&/);
+  });
+
+  it('指向真实的代码仓库与 issue 地址（占位地址会让用户点不到）', () => {
+    expect(manifest.repository?.url).toBe(
+      'https://github.com/newyangkun/ai-commit-assistant.git',
+    );
+    expect(manifest.bugs?.url).toBe(
+      'https://github.com/newyangkun/ai-commit-assistant/issues',
+    );
+  });
+
+  it('声明了图标，marketplace 页面才有图', () => {
+    expect(manifest.icon).toBe('media/icon.png');
   });
 });

@@ -135,8 +135,12 @@
     "typescript-eslint": "^8.18.0",
     "vitest": "^2.1.8"
   },
+  "icon": "media/icon.png",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ai-commit-assistant/ai-commit-assistant.git"
+    "url": "https://github.com/newyangkun/ai-commit-assistant.git"
+  },
+  "bugs": {
+    "url": "https://github.com/newyangkun/ai-commit-assistant/issues"
   }
 }

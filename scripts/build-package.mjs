@@ -1,5 +1,13 @@
 #!/usr/bin/env node
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -82,6 +90,18 @@ function main() {
       const from = resolve(distDir, file);
       if (existsSync(from)) {
         copyFileSync(from, resolve(outDir, 'dist', file));
+      }
+    }
+  }
+
+  // 图标（manifest 的 icon 指向它，缺了 marketplace 页面就没图）
+  const mediaDir = resolve(repoRoot, 'media');
+  if (existsSync(mediaDir)) {
+    mkdirSync(resolve(outDir, 'media'), { recursive: true });
+    for (const file of readdirSync(mediaDir)) {
+      const from = resolve(mediaDir, file);
+      if (statSync(from).isFile()) {
+        copyFileSync(from, resolve(outDir, 'media', file));
       }
     }
   }
