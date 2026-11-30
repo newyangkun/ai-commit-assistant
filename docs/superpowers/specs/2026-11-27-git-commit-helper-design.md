@@ -1,4 +1,4 @@
-# AI Commit Assistant — 设计文档
+# AI 提交助手 — 设计文档
 
 > 阶段 1 交付物。上游需求见仓库根目录 `document.md`。
 > 日期：2026-11-27 ｜ 状态：待确认
@@ -171,7 +171,7 @@ scripts/
 | `gitCommitHelper.language` | enum `zh-CN` \| `en` | resource | `zh-CN` | 生成语言 |
 | `gitCommitHelper.instructions` | array | resource | `[]` | 规范规则数组，条目 `{text}` 或 `{file}` |
 
-**API Key 不占配置项** —— 命令 `AI Commit Assistant: 设置接口与密钥` 写入 SecretStorage（键名 `gitCommitHelper.apiKey`），该命令流程里同时完成首次隐私告知。
+**API Key 不占配置项** —— 命令 `AI 提交助手: 设置接口与密钥` 写入 SecretStorage（键名 `gitCommitHelper.apiKey`），该命令流程里同时完成首次隐私告知。
 
 **写死不配置**（对齐实战产品的极简面）：Conventional Commits 格式恒开；diff 截断 12000 字符；超时 30s、重试 1 次；内置过滤与脱敏规则表；`instructions` 的 `{file}` 路径相对**仓库根**解析，文件缺失**报错**。
 
@@ -202,7 +202,7 @@ scripts/
 ```jsonc
 "commands": [{
   "command": "gitCommitHelper.generateCommitMessage",
-  "title": "AI Commit Assistant: 生成 Commit Message",
+  "title": "AI 提交助手: 生成 Commit Message",
   "icon": "$(sparkle)"          // 必须声明 icon，否则显示文字
 }],
 "menus": {
@@ -307,7 +307,7 @@ scripts/
 
 ## 9. 待补充信息（2 条）
 
-1. **Marketplace publisher ID 与最终插件名** —— "AI Commit Assistant" 可能已被占用。Phase 7 前必须定。
+1. ~~**Marketplace publisher ID 与最终插件名**~~ —— 已定：publisher `ai-commit-assistant`，name `git-commit-assistant-ai`，显示名 `AI 提交助手`（三者都要全局唯一，见 D21/D22）。
 2. **WSL2 下 `@vscode/test-electron` 是否可跑** —— 决定 CI 里集成测试是主力还是冒烟。
 
 ---

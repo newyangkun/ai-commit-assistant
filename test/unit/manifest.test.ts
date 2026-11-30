@@ -50,18 +50,18 @@ const EXPECTED_CONFIG_KEYS = [
 
 describe('manifest 契约', () => {
   it('发布身份是 ai-commit-assistant.git-commit-assistant-ai', () => {
-    // publisher 是用户建的发布者账号；name 是扩展名，Marketplace 上全局唯一
-    // （`ai-commit-assistant` 已被别人的 GitMind 占用）
+    // publisher 是用户建的发布者账号；name 与 displayName 在 Marketplace 上都要全局唯一
+    // （`ai-commit-assistant` 与 `AI Commit Assistant` 都已被别人占用）
     expect(manifest.publisher).toBe('ai-commit-assistant');
     expect(manifest.name).toBe('git-commit-assistant-ai');
-    expect(manifest.displayName).toBe('AI Commit Assistant');
+    expect(manifest.displayName).toBe('AI 提交助手');
   });
 
   it('声明了生成 commit message 的命令，且带 sparkle 图标', () => {
     const command = manifest.contributes.commands.find((c) => c.command === GENERATE_COMMAND);
     expect(command).toBeDefined();
     expect(command?.icon).toBe('$(sparkle)');
-    expect(command?.title.startsWith('AI Commit Assistant')).toBe(true);
+    expect(command?.title.startsWith('AI 提交助手')).toBe(true);
   });
 
   it('三个菜单挂载点都指向同一条命令，且限定为 git 仓库', () => {

@@ -56,7 +56,7 @@ git -c user.email=t@t.local -c user.name=t commit -q -m init
 
 在 **Extension Development Host 那个窗口**里（不是原来的窗口）：
 
-1. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> → 输入 `AI Commit Assistant: 设置接口与密钥` → 回车
+1. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> → 输入 `AI 提交助手: 设置接口与密钥` → 回车
 2. 依次填三项：
 
    | 问什么 | 填什么 | 例子 |
@@ -80,7 +80,7 @@ git -c user.email=t@t.local -c user.name=t commit -q -m init
 
 ## 7. 看日志
 
-视图 → 输出 → 右上角下拉选 **AI Commit Assistant**，能看到：
+视图 → 输出 → 右上角下拉选 **AI 提交助手**，能看到：
 
 ```
 已生成 commit message（模型 deepseek-chat，耗时 1234ms，数据来自暂存区）
@@ -102,13 +102,13 @@ git -c user.email=t@t.local -c user.name=t commit -q -m init
 **Q：提示「没有检测到变更（暂存区和工作区都是空的）」**
 - 暂存区和工作区都没内容 —— 既没暂存也没改动过任何文件。
 
-**Q：提示「请先执行「AI Commit Assistant: 设置接口与密钥」」**
+**Q：提示「请先执行「AI 提交助手: 设置接口与密钥」」**
 - 第 5 步没做完，或者设置命令是在**原来那个窗口**里执行的（要在插件窗口里执行）。
 
 **Q：它读的是暂存区还是工作区？**
 - **优先暂存区**：你 `git add` 过，就只根据暂存内容生成。
 - 暂存区为空时**自动退回工作区**：包含未暂存的修改，以及未跟踪的新文件。
-- 想知道这次用了哪份，在输出面板（视图 → 输出 → AI Commit Assistant）里看「数据来自暂存区 / 数据来自工作区」。
+- 想知道这次用了哪份，在输出面板（视图 → 输出 → AI 提交助手）里看「数据来自暂存区 / 数据来自工作区」。
 
 **Q：按钮没出现**
 - 确认「源代码管理」面板是打开的（按钮在面板里）

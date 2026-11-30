@@ -219,7 +219,8 @@ describe('CommitMessageService.generate', () => {
     await harness.service.generate(REPO_PATH);
 
     expect(harness.generateCommitMessage).not.toHaveBeenCalled();
-    expect(__getShownErrors().join()).toContain('设置接口与密钥');
+    // 报错里的命令名必须与命令面板里的实际标题一致，否则用户搜不到
+    expect(__getShownErrors().join()).toContain('AI 提交助手: 设置接口与密钥');
   });
 
   it('未配置 API Key 时提示先执行设置命令', async () => {
@@ -228,7 +229,8 @@ describe('CommitMessageService.generate', () => {
     await harness.service.generate(REPO_PATH);
 
     expect(harness.generateCommitMessage).not.toHaveBeenCalled();
-    expect(__getShownErrors().join()).toContain('设置接口与密钥');
+    // 报错里的命令名必须与命令面板里的实际标题一致，否则用户搜不到
+    expect(__getShownErrors().join()).toContain('AI 提交助手: 设置接口与密钥');
   });
 
   it('直接覆盖输入框里已有的内容', async () => {

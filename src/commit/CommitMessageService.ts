@@ -75,7 +75,7 @@ export class CommitMessageService {
 
       const apiKey = await this.config.getApiKey();
       if (!this.config.hasRequiredValues(repository.rootUri) || !apiKey) {
-        this.ui.showError('请先执行「AI Commit Assistant: 设置接口与密钥」');
+        this.ui.showError('请先执行「AI 提交助手: 设置接口与密钥」');
         return;
       }
 

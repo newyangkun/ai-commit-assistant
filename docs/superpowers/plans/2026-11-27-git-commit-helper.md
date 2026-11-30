@@ -10,12 +10,14 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-27-git-commit-helper-design.md`（另见根目录 `document.md` 的决策记录 D1–D20）
 
-> **⚠️ 计划执行后的两处修订**（本计划写于实机验证之前）：
+> **⚠️ 计划执行后的几处修订**（本计划写于实机验证之前）：
 > 1. **D19 推翻了「只读 staged」的约束** —— 用户实测后要求「优先 Staged Changes，没有则识别 changes 中的文件」。
 >    实现已改为：staged 为空 → 退回工作区（未暂存修改 + 未跟踪文件合成 diff 块）→ 两者都空才提示「没有检测到变更」。
 >    下文凡出现「只读 staged」「提示请先 stage」的字样，**一律以 D19 为准**。
-> 2. **D20 改了发布身份** —— publisher 与 name 均为 `ai-commit-assistant`，显示名 `AI Commit Assistant`
->    （下文提到的 `git-commit-helper` 字样均为旧名）。
+> 2. **D20/D21/D22 改了发布身份** —— publisher `ai-commit-assistant`，name `git-commit-assistant-ai`，
+>    显示名 `AI 提交助手`（下文提到的 `git-commit-helper` 字样均为旧名）。
+>    **Marketplace 上扩展名与显示名都要全局唯一**：`ai-commit-assistant` 与 `AI Commit Assistant`
+>    都已被别人的扩展占用，发布时被服务端拒绝过。
 
 ---
 

@@ -25,8 +25,9 @@
 | D17 | 端点与模型的作用域 | **machine 级**（仓库的 `.vscode/settings.json` 覆盖不了）；语言与规范仍是仓库级 | 否则一个仓库能把你的 API Key 引到它指定的地址去 |
 | D18 | 最低 VS Code 版本 | **1.82**（全局 `fetch` 与 `AbortSignal.timeout` 需要 Node 18；1.81 仍是 Node 16） | 1.75 上跑会直接 ReferenceError |
 | D19 | 暂存区与工作区的优先级 | **优先暂存区；暂存区为空时自动读取工作区**（含未暂存的修改 + 未跟踪的新文件） | 用户实测反馈：不 stage 就没法用。代价：未暂存的内容也会发给 AI —— 脱敏照旧生效 |
-| D20 | 发布身份 | publisher 为 `ai-commit-assistant`，name 为 `git-commit-assistant-ai`，显示名 `AI Commit Assistant` | 用户指定；扩展 ID 为 `ai-commit-assistant.git-commit-assistant-ai`（name 全局唯一，`ai-commit-assistant` 已被他人占用，见 D21） |
-| D21 | 扩展名 | **`git-commit-assistant-ai`** | 发布时被 Marketplace 拒绝：`The extension 'ai-commit-assistant' already exists` —— 那个名字属于别人的 `ShahabBahreiniJangjoo.ai-commit-assistant`（GitMind: AI Commit Message Generator）。**Marketplace 的扩展名全局唯一**，与 publisher 无关；显示名可以重名，不受影响 |
+| D20 | 发布身份 | publisher 为 `ai-commit-assistant`，name 为 `git-commit-assistant-ai`，显示名 `AI 提交助手` | 扩展 ID 为 `ai-commit-assistant.git-commit-assistant-ai`；**name 与显示名在 Marketplace 上都全局唯一**（`ai-commit-assistant` 与 `AI Commit Assistant` 均已被他人占用，见 D21/D22） |
+| D21 | 扩展名 | **`git-commit-assistant-ai`** | 发布时被 Marketplace 拒绝：`The extension 'ai-commit-assistant' already exists` —— 那个名字属于别人的 `ShahabBahreiniJangjoo.ai-commit-assistant`（GitMind: AI Commit Message Generator）。**Marketplace 的扩展名全局唯一**，与 publisher 无关 |
+| D22 | 显示名 | **`AI 提交助手`** | 改完扩展名后又被拒：`This extension display name is taken` —— `AI Commit Assistant` 属于 `sarach.ai-commit-vscode-assistant`。**显示名同样全局唯一**（早先以为可以重名，是错的）。命令标题与输出通道名一并改为「AI 提交助手」；配置键与命令 ID（`gitCommitHelper.*`）不变，用户已有配置不受影响 |
 
 ## 已核实的 API 事实（不要再基于假设设计）
 
@@ -123,7 +124,7 @@
 - gitCommitHelper.language: "zh-CN" | "en"，默认 zh-CN
 - gitCommitHelper.instructions: array，resource scope，默认 []，条目为 {text: string} 或 {file: string}
 
-**API Key 不占配置项**：由命令 `AI Commit Assistant: 设置接口与密钥` 写入 SecretStorage（键名 `gitCommitHelper.apiKey`），该流程同时完成首次隐私告知（D6、D12）。
+**API Key 不占配置项**：由命令 `AI 提交助手: 设置接口与密钥` 写入 SecretStorage（键名 `gitCommitHelper.apiKey`），该流程同时完成首次隐私告知（D6、D12）。
 
 **写死不配置**（对齐实战产品的极简面）：Conventional Commits 格式恒开；diff 截断 12000 字符；超时 30s、重试 1 次；内置过滤与脱敏规则表；`instructions` 的 `{file}` 路径相对仓库根解析，缺失即报错。
 
@@ -139,7 +140,7 @@
 | fallbackToWorkingTree | 工作区回退是**固定行为**、不做成开关（D19）—— 这类开关只会让用户自己选错 |
 | ignoreGlobs | 内置过滤表足够，暂不开放 |
 
-**API Key 不占配置项**：由命令 `AI Commit Assistant: 设置 API Key` 写入 SecretStorage，固定键名 `gitCommitHelper.apiKey`（D6）。
+**API Key 不占配置项**：由命令 `AI 提交助手: 设置 API Key` 写入 SecretStorage，固定键名 `gitCommitHelper.apiKey`（D6）。
 
 **配置作用域**：resource scope 的项通过 `workspace.getConfiguration('gitCommitHelper', repo.rootUri)` 解析，形成 用户设置 → 工作区设置 → 仓库 `.vscode/settings.json` 的覆盖链；团队规范写在仓库里随 git 分发。
 

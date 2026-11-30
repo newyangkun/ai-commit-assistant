@@ -1,6 +1,8 @@
-# AI Commit Assistant
+# AI 提交助手
 
 在 VS Code 的 Source Control 提交输入框旁放一个 ✨ 按钮，点一下就根据**你的改动**生成一条 commit message，直接填进输入框。优先读已暂存的变更，暂存区为空时自动改用工作区的改动。
+
+> Generate Conventional Commits messages from your Git diff, using any OpenAI-compatible endpoint you configure.
 
 - 用你自己配置的 **OpenAI 兼容接口**（任何服务商都行），不绑定、不写死模型名
 - **不自动提交、不自动 `git add`** —— 生成的 message 你可以随便改，改完自己提交
@@ -11,7 +13,7 @@
 
 ### Marketplace
 
-在扩展面板搜索 `AI Commit Assistant` 安装即可。
+在扩展面板搜索 `AI 提交助手` 安装即可。
 
 ### 手动装 vsix
 
@@ -44,7 +46,7 @@ code --enable-proposed-api=ai-commit-assistant.git-commit-assistant-ai
 
 ## 配置
 
-首次使用执行命令 **AI Commit Assistant: 设置接口与密钥**（命令面板 <kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>），依次填写接口地址、模型名与 API Key。
+首次使用执行命令 **AI 提交助手: 设置接口与密钥**（命令面板 <kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>），依次填写接口地址、模型名与 API Key。
 
 也可以直接改设置：
 
@@ -106,7 +108,7 @@ API Key 永远不会进仓库，也不会被仓库里的配置影响去向。
 ### 本地跑起来（开发模式）
 
 在 VS Code 里按 <kbd>F5</kbd> 即可启动扩展开发宿主（`.vscode/launch.json` 已配好，会自动先构建）。
-新弹出的窗口里就是插件本体：命令面板执行 `AI Commit Assistant: 设置接口与密钥` 填好接口与密钥，
+新弹出的窗口里就是插件本体：命令面板执行 `AI 提交助手: 设置接口与密钥` 填好接口与密钥，
 在一个 git 仓库里暂存改动后点输入框旁的 ✨ 即可。
 
 > WSL 用户注意：一定要用 **Remote - WSL** 打开本项目（Windows 侧没装 Git，扩展需要执行

@@ -13,7 +13,7 @@ import { UserInteraction } from './ui/UserInteraction';
 import { Logger } from './util/logger';
 
 export function activate(context: vscode.ExtensionContext): void {
-  const channel = vscode.window.createOutputChannel('AI Commit Assistant');
+  const channel = vscode.window.createOutputChannel('AI 提交助手');
   context.subscriptions.push(channel);
 
   const logger = new Logger(channel);

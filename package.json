@@ -1,6 +1,6 @@
 {
   "name": "git-commit-assistant-ai",
-  "displayName": "AI Commit Assistant",
+  "displayName": "AI 提交助手",
   "description": "根据 Git 变更，用你配置的 OpenAI 兼容接口生成 commit message，并直接填入 Source Control 的提交输入框。",
   "publisher": "ai-commit-assistant",
   "version": "0.0.1",
@@ -42,12 +42,12 @@
     "commands": [
       {
         "command": "gitCommitHelper.generateCommitMessage",
-        "title": "AI Commit Assistant: 生成 Commit Message",
+        "title": "AI 提交助手: 生成 Commit Message",
         "icon": "$(sparkle)"
       },
       {
         "command": "gitCommitHelper.configure",
-        "title": "AI Commit Assistant: 设置接口与密钥",
+        "title": "AI 提交助手: 设置接口与密钥",
         "icon": "$(gear)"
       }
     ],
@@ -75,7 +75,7 @@
     },
     "configuration": [
       {
-        "title": "AI Commit Assistant",
+        "title": "AI 提交助手",
         "properties": {
           "gitCommitHelper.ai.baseUrl": {
             "type": "string",
