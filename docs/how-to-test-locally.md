@@ -56,7 +56,7 @@ git -c user.email=t@t.local -c user.name=t commit -q -m init
 
 在 **Extension Development Host 那个窗口**里（不是原来的窗口）：
 
-1. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> → 输入 `Git Commit Helper: 设置接口与密钥` → 回车
+1. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> → 输入 `AI Commit Assistant: 设置接口与密钥` → 回车
 2. 依次填三项：
 
    | 问什么 | 填什么 | 例子 |
@@ -73,17 +73,17 @@ git -c user.email=t@t.local -c user.name=t commit -q -m init
 ## 6. 试一下
 
 1. 在 `~/commit-test` 里改一下 `a.txt`（随便加一行）
-2. 终端里 `git add a.txt`（**必须 add**，插件只看已暂存的变更）
+2. 终端里 `git add a.txt`（**建议 add**：插件优先用暂存区的内容；没暂存时会退回读取工作区的改动，包括未跟踪的新文件）
 3. 切到「源代码管理」面板
 4. 点提交输入框右边的 ✨
 5. 输入框里出现了 commit message —— **没有自动提交**，你可以随便改，改完自己按提交
 
 ## 7. 看日志
 
-视图 → 输出 → 右上角下拉选 **Git Commit Helper**，能看到：
+视图 → 输出 → 右上角下拉选 **AI Commit Assistant**，能看到：
 
 ```
-已生成 commit message（模型 deepseek-chat，耗时 1234ms）
+已生成 commit message（模型 deepseek-chat，耗时 1234ms，数据来自暂存区）
 ```
 
 出错时这里也有详情。
@@ -99,11 +99,16 @@ git -c user.email=t@t.local -c user.name=t commit -q -m init
 **Q：提示「未找到 git 可执行文件」**
 - 没在 WSL 里打开。回到第 2 步。
 
-**Q：提示「没有已暂存的变更，请先 stage 文件」**
-- 忘了 `git add`。
+**Q：提示「没有检测到变更（暂存区和工作区都是空的）」**
+- 暂存区和工作区都没内容 —— 既没暂存也没改动过任何文件。
 
-**Q：提示「请先执行「Git Commit Helper: 设置接口与密钥」」**
+**Q：提示「请先执行「AI Commit Assistant: 设置接口与密钥」」**
 - 第 5 步没做完，或者设置命令是在**原来那个窗口**里执行的（要在插件窗口里执行）。
+
+**Q：它读的是暂存区还是工作区？**
+- **优先暂存区**：你 `git add` 过，就只根据暂存内容生成。
+- 暂存区为空时**自动退回工作区**：包含未暂存的修改，以及未跟踪的新文件。
+- 想知道这次用了哪份，在输出面板（视图 → 输出 → AI Commit Assistant）里看「数据来自暂存区 / 数据来自工作区」。
 
 **Q：按钮没出现**
 - 确认「源代码管理」面板是打开的（按钮在面板里）
@@ -113,7 +118,7 @@ git -c user.email=t@t.local -c user.name=t commit -q -m init
 - baseUrl 填错了。记住**不要**自己带 `/chat/completions`；也不要用完整的对话接口地址。
 
 **Q：一直转圈 / 超时**
-- 默认 30 秒超时、重试 1 次（最坏 60 秒）。可以在设置里把 `gitCommitHelper.ai.baseUrl` 之外的东西调……目前 v1 没有暴露超时设置，先换一个更快的接口试试。
+- 默认 30 秒超时、重试 1 次（最坏 60 秒）。v1 没有把超时做成配置项，先换一个更快的接口试试。
 
 ---
 
@@ -123,7 +128,7 @@ git -c user.email=t@t.local -c user.name=t commit -q -m init
 
 ```bash
 npm run build
-npm run package          # 产出 dist-package/git-commit-helper-0.0.1.vsix
+npm run package          # 产出 dist-package/ai-commit-assistant-0.0.1.vsix
 code --install-extension dist-package/*.vsix
 ```
 

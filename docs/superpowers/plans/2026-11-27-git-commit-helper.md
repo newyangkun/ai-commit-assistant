@@ -1,4 +1,4 @@
-# Git Commit Helper 实现计划
+# AI Commit Assistant 实现计划
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -8,7 +8,14 @@
 
 **Tech Stack:** TypeScript 5（strict）· VS Code Extension API · `vscode.git` 扩展 API（仅用于枚举仓库）· git CLI（`execFile`，参数数组）· 全局 `fetch` · esbuild · Vitest（mock `vscode` 模块 + 真实 git 临时仓库）· ESLint + typescript-eslint · `@vscode/vsce`
 
-**Spec:** `docs/superpowers/specs/2026-11-27-git-commit-helper-design.md`（另见根目录 `document.md` 的决策记录 D1–D15）
+**Spec:** `docs/superpowers/specs/2026-11-27-git-commit-helper-design.md`（另见根目录 `document.md` 的决策记录 D1–D20）
+
+> **⚠️ 计划执行后的两处修订**（本计划写于实机验证之前）：
+> 1. **D19 推翻了「只读 staged」的约束** —— 用户实测后要求「优先 Staged Changes，没有则识别 changes 中的文件」。
+>    实现已改为：staged 为空 → 退回工作区（未暂存修改 + 未跟踪文件合成 diff 块）→ 两者都空才提示「没有检测到变更」。
+>    下文凡出现「只读 staged」「提示请先 stage」的字样，**一律以 D19 为准**。
+> 2. **D20 改了发布身份** —— publisher 与 name 均为 `ai-commit-assistant`，显示名 `AI Commit Assistant`
+>    （下文提到的 `git-commit-helper` 字样均为旧名）。
 
 ---
 
@@ -103,7 +110,7 @@
 - [ ] **Step 1: 写 manifest 契约测试（先失败）**
 
 `test/unit/manifest.test.ts` 断言（直接读 `package.json`）：
-- `contributes.commands` 里存在 `gitCommitHelper.generateCommitMessage`，且其 `icon === "$(sparkle)"`、`title` 以 `Git Commit Helper` 开头
+- `contributes.commands` 里存在 `gitCommitHelper.generateCommitMessage`，且其 `icon === "$(sparkle)"`、`title` 以 `AI Commit Assistant` 开头
 - `contributes.menus["scm/inputBox"]` 与 `contributes.menus["scm/title"]` 各有一条指向该命令的条目，`when` 均包含 `scmProvider == git`
 - `contributes.menus` 里出现的每个 `command` 都能在 `contributes.commands` 里找到（负向声明 `-` 开头的除外）
 - `contributes.configuration` 的属性名恰好等于 `["gitCommitHelper.ai.baseUrl","gitCommitHelper.ai.model","gitCommitHelper.language","gitCommitHelper.instructions"]`（数量与名称都要卡死）
@@ -117,7 +124,7 @@ Expected: FAIL —— 因为 `package.json` 还不存在。
 
 - [ ] **Step 3: 写 `package.json`**
 
-要点：`name: "git-commit-helper"`、`displayName: "Git Commit Helper"`、`publisher` 填占位 `"placeholder"`（Phase 7 发布前替换为真实 publisher ID）、`version: "0.0.1"`、`engines.vscode: "^1.75.0"`、`main: "./dist/extension.js"`、`activationEvents: ["onStartupFinished"]`、`categories: ["Other"]`、`capabilities.untrustedWorkspaces: { supported: false }`（要跑 git CLI，不信任工作区不跑）。
+要点：`name: "git-commit-helper"`、`displayName: "AI Commit Assistant"`、`publisher` 填占位 `"placeholder"`（Phase 7 发布前替换为真实 publisher ID）、`version: "0.0.1"`、`engines.vscode: "^1.75.0"`、`main: "./dist/extension.js"`、`activationEvents: ["onStartupFinished"]`、`categories: ["Other"]`、`capabilities.untrustedWorkspaces: { supported: false }`（要跑 git CLI，不信任工作区不跑）。
 
 `contributes.configuration` 写成**对象数组**（带 `title` 的分组形式），4 个属性各自的 `scope`：
 - `gitCommitHelper.ai.baseUrl` → `resource`，`type: "string"`，`markdownDescription` 说明填 `{baseUrl}/chat/completions` 的基地址
@@ -661,7 +668,7 @@ git commit -m "feat: 提示词组装与响应解析"
   2. `gitService.getStagedDiff(rootUri)` → raw diff
   3. raw 为空 → `ui.showInfo('没有已暂存的变更，请先 stage 文件')` 并 return（**不调 API**）
   4. `diffProcessor.process(raw)` → `DiffContext`
-  5. `config.get()` + `config.getApiKey()`；缺 baseUrl / model / apiKey → `ui.showError('请先执行「Git Commit Helper: 设置接口与密钥」')` 并 return
+  5. `config.get()` + `config.getApiKey()`；缺 baseUrl / model / apiKey → `ui.showError('请先执行「AI Commit Assistant: 设置接口与密钥」')` 并 return
   6. `promptBuilder.buildSystemPrompt(input, rootUri)`
   7. `provider.generateCommitMessage(input)` → 候选数组；空数组 → 抛错
   8. `responseParser.parse(candidates[0])`

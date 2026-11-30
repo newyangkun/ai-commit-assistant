@@ -1,8 +1,8 @@
 {
-  "name": "git-commit-helper",
-  "displayName": "Git Commit Helper",
-  "description": "根据暂存区的 Git 变更，用你配置的 OpenAI 兼容接口生成 commit message，并直接填入 Source Control 的提交输入框。",
-  "publisher": "placeholder",
+  "name": "ai-commit-assistant",
+  "displayName": "AI Commit Assistant",
+  "description": "根据 Git 变更，用你配置的 OpenAI 兼容接口生成 commit message，并直接填入 Source Control 的提交输入框。",
+  "publisher": "ai-commit-assistant",
   "version": "0.0.1",
   "license": "MIT",
   "engines": {
@@ -42,12 +42,12 @@
     "commands": [
       {
         "command": "gitCommitHelper.generateCommitMessage",
-        "title": "Git Commit Helper: 生成 Commit Message",
+        "title": "AI Commit Assistant: 生成 Commit Message",
         "icon": "$(sparkle)"
       },
       {
         "command": "gitCommitHelper.configure",
-        "title": "Git Commit Helper: 设置接口与密钥",
+        "title": "AI Commit Assistant: 设置接口与密钥",
         "icon": "$(gear)"
       }
     ],
@@ -75,7 +75,7 @@
     },
     "configuration": [
       {
-        "title": "Git Commit Helper",
+        "title": "AI Commit Assistant",
         "properties": {
           "gitCommitHelper.ai.baseUrl": {
             "type": "string",
@@ -134,5 +134,9 @@
     "typescript": "^5.6.0",
     "typescript-eslint": "^8.18.0",
     "vitest": "^2.1.8"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ai-commit-assistant/ai-commit-assistant.git"
   }
 }

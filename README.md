@@ -1,6 +1,6 @@
-# Git Commit Helper
+# AI Commit Assistant
 
-在 VS Code 的 Source Control 提交输入框旁放一个 ✨ 按钮，点一下就根据**已暂存的变更**生成一条 commit message，直接填进输入框。
+在 VS Code 的 Source Control 提交输入框旁放一个 ✨ 按钮，点一下就根据**你的改动**生成一条 commit message，直接填进输入框。优先读已暂存的变更，暂存区为空时自动改用工作区的改动。
 
 - 用你自己配置的 **OpenAI 兼容接口**（任何服务商都行），不绑定、不写死模型名
 - **不自动提交、不自动 `git add`** —— 生成的 message 你可以随便改，改完自己提交
@@ -11,7 +11,7 @@
 
 ### Marketplace
 
-在扩展面板搜索 `Git Commit Helper` 安装即可。
+在扩展面板搜索 `AI Commit Assistant` 安装即可。
 
 ### 手动装 vsix
 
@@ -34,7 +34,7 @@ code --install-extension dist-package/*.vsix --force
 装完后启动 VS Code 时带上：
 
 ```bash
-code --enable-proposed-api=<你的 publisher>.git-commit-helper
+code --enable-proposed-api=ai-commit-assistant.ai-commit-assistant
 ```
 
 > 想留在输入框内按钮、但不想折腾命令行：开发时在 VS Code 里打开本仓库目录按 <kbd>F5</kbd>，
@@ -44,7 +44,7 @@ code --enable-proposed-api=<你的 publisher>.git-commit-helper
 
 ## 配置
 
-首次使用执行命令 **Git Commit Helper: 设置接口与密钥**（命令面板 <kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>），依次填写接口地址、模型名与 API Key。
+首次使用执行命令 **AI Commit Assistant: 设置接口与密钥**（命令面板 <kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>），依次填写接口地址、模型名与 API Key。
 
 也可以直接改设置：
 
@@ -96,16 +96,16 @@ API Key 永远不会进仓库，也不会被仓库里的配置影响去向。
   ]
   ```
   （该行为不在 VS Code 公开文档里，升级后可能失效。）
-- **只读已暂存的变更** —— 新建文件需要先 `git add`。
+- **优先读暂存区** —— 你 `git add` 过就按暂存内容生成；暂存区为空时自动改用工作区的改动（含未跟踪的新文件）。注意此时未暂存的内容也会发给 AI。
 - **需要 VS Code 1.82 以上** —— 用到 Node 18 的全局 `fetch` 与 `AbortSignal.timeout`。
-- **不支持未跟踪文件**、多供应商切换、流式输出。
+- **不支持多供应商切换、流式输出**。
 
 ## 开发
 
 ### 本地跑起来（开发模式）
 
 在 VS Code 里按 <kbd>F5</kbd> 即可启动扩展开发宿主（`.vscode/launch.json` 已配好，会自动先构建）。
-新弹出的窗口里就是插件本体：命令面板执行 `Git Commit Helper: 设置接口与密钥` 填好接口与密钥，
+新弹出的窗口里就是插件本体：命令面板执行 `AI Commit Assistant: 设置接口与密钥` 填好接口与密钥，
 在一个 git 仓库里暂存改动后点输入框旁的 ✨ 即可。
 
 > WSL 用户注意：一定要用 **Remote - WSL** 打开本项目（Windows 侧没装 Git，扩展需要执行

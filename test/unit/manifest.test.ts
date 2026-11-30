@@ -20,6 +20,9 @@ interface ConfigurationContribution {
 }
 
 interface Manifest {
+  name: string;
+  displayName: string;
+  publisher: string;
   engines: { vscode: string };
   enabledApiProposals?: string[];
   contributes: {
@@ -42,11 +45,17 @@ const EXPECTED_CONFIG_KEYS = [
 ];
 
 describe('manifest 契约', () => {
+  it('发布身份是 ai-commit-assistant', () => {
+    expect(manifest.publisher).toBe('ai-commit-assistant');
+    expect(manifest.name).toBe('ai-commit-assistant');
+    expect(manifest.displayName).toBe('AI Commit Assistant');
+  });
+
   it('声明了生成 commit message 的命令，且带 sparkle 图标', () => {
     const command = manifest.contributes.commands.find((c) => c.command === GENERATE_COMMAND);
     expect(command).toBeDefined();
     expect(command?.icon).toBe('$(sparkle)');
-    expect(command?.title.startsWith('Git Commit Helper')).toBe(true);
+    expect(command?.title.startsWith('AI Commit Assistant')).toBe(true);
   });
 
   it('三个菜单挂载点都指向同一条命令，且限定为 git 仓库', () => {

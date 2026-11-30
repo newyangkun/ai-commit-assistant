@@ -1,4 +1,4 @@
-# Git Commit Helper — 设计文档
+# AI Commit Assistant — 设计文档
 
 > 阶段 1 交付物。上游需求见仓库根目录 `document.md`。
 > 日期：2026-11-27 ｜ 状态：待确认
@@ -21,7 +21,7 @@
 
 - Source Control 提交输入框旁放一个 ✨ 按钮；点击 → 生成 commit message → **直接填入该仓库的输入框**；用户自己检查、修改、提交。
 - 多仓库工作区中**每个仓库各有一个按钮**，点击只作用于该仓库。
-- 读 **staged** 变更（`git diff --cached`）。
+- 读 **staged** 变更（`git diff --cached`）；暂存区为空时自动退回工作区改动。
 - 调用**用户配置的任意 OpenAI 兼容接口**。
 - 团队规范可随仓库走（`instructions` 支持指向仓库内文件）。
 - 不写死 baseUrl / 模型名 / 密钥；密钥只进 SecretStorage。
@@ -73,7 +73,7 @@
 
 1. **两个入口共用一条命令**，行为完全一致（TabAI 的 `scm/inputBox` 与 `scm/title` 都挂同一个命令）。
 2. **命令必须声明 `icon`**（如 `$(sparkle)`），否则菜单里显示文字而不是图标。
-3. **多仓库定位的实战做法**：`rootUri` 前缀匹配（用 `fsPath + '/'` 避免 `/repo` 误匹配 `/repo-other`），匹配不上才退回 `repositories[0]`。TabAI 的原实现直接取 `repositories[0]`，其文档标题就是「多根工作区写错输入框」—— **这正是本项目的头号反目标，必须避免**。
+3. **多仓库定位的实战做法**：`rootUri` 前缀匹配（用 `fsPath + '/'` 避免 `/repo` 误匹配 `/repo-other`）。**匹配不上时绝不退回 `repositories[0]`** —— TabAI 的原实现就是直接取 `repositories[0]`，其文档标题就是「多根工作区写错输入框」，那是本项目的头号反目标。改为：只有一个仓库时直接用；多个仓库时弹列表让用户选。
 4. **"提交是破坏性操作，不该在一键可达的位置"**（TabAI 原话）→ 一键只生成，不提交。
 5. **负向菜单声明可隐藏 Copilot 的按钮**（`"-github.copilot.git.generateCommitMessage"`），但该行为**不在公开文档里**，且没装 Copilot 时被静默忽略。
 6. **按钮的 loading 态可能由 VS Code 免费提供** —— 菜单贡献的命令执行期间，VS Code 会给图标加 running 态（**Phase 4 实测确认**）。若成立则无需自己做进度提示。
@@ -125,11 +125,13 @@ scripts/
 用户点击 ✨（scm/inputBox 或 scm/title，共用一条命令）
   ▼
 [RepositoryResolver]  命令参数/cwd → 对 rootUri 做前缀匹配（fsPath + '/'）
-                       匹配不上 → repositories[0]；无仓库 → 报错
+                       匹配不上且有多个仓库 → 弹列表让用户选；无仓库 → 报错
   ▼  { repository, rootUri }
 [CommitMessageService.generate(repository)]
   ├─ GitService.getStagedDiff(rootUri)        git diff --cached
-  │     └─ 为空 → 提示"没有已暂存的变更，请先 stage 文件"，结束（不调 API）
+  │     └─ 为空 → GitService.getWorkingTreeDiff(rootUri)
+  │              （未暂存的修改 + 未跟踪文件合成成的 diff 块）
+  │              仍为空 → 提示"没有检测到变更"，结束（不调 API）
   ├─ DiffProcessor.process(diff)
   │     ├─ 过滤：二进制 / lock / 生成物（node_modules、dist、*.min.js 等）
   │     ├─ 脱敏：token / password / private key / AK-SK / Bearer → ***
@@ -156,7 +158,7 @@ scripts/
 
 写入用 `repository.inputBox.value = message`（git 扩展公开 API，最终落到该仓库 `SourceControl.inputBox.value`）。
 
-> 若 `scm/inputBox` 菜单的命令参数不含路径信息，定位退化为 `repositories[0]` —— 这在多仓库下有写错仓库的风险，**Phase 4 必须在多根工作区实测确认**，必要时改为在多仓库时弹列表让用户选。
+> `scm/inputBox` 菜单的命令参数就是该输入框所属仓库的 rootUri（VS Code 的 `scmInput.ts` 里 `action.run(...[provider.rootUri, ...])`），所以点哪个仓库的按钮就写哪个仓库。参数缺失且有多个仓库时弹列表让用户选。
 
 ### 5.4 配置（4 项）
 
@@ -167,7 +169,7 @@ scripts/
 | `gitCommitHelper.language` | enum `zh-CN` \| `en` | resource | `zh-CN` | 生成语言 |
 | `gitCommitHelper.instructions` | array | resource | `[]` | 规范规则数组，条目 `{text}` 或 `{file}` |
 
-**API Key 不占配置项** —— 命令 `Git Commit Helper: 设置接口与密钥` 写入 SecretStorage（键名 `gitCommitHelper.apiKey`），该命令流程里同时完成首次隐私告知。
+**API Key 不占配置项** —— 命令 `AI Commit Assistant: 设置接口与密钥` 写入 SecretStorage（键名 `gitCommitHelper.apiKey`），该命令流程里同时完成首次隐私告知。
 
 **写死不配置**（对齐实战产品的极简面）：Conventional Commits 格式恒开；diff 截断 12000 字符；超时 30s、重试 1 次；内置过滤与脱敏规则表；`instructions` 的 `{file}` 路径相对**仓库根**解析，文件缺失**报错**。
 
@@ -198,7 +200,7 @@ scripts/
 ```jsonc
 "commands": [{
   "command": "gitCommitHelper.generateCommitMessage",
-  "title": "Git Commit Helper: 生成 Commit Message",
+  "title": "AI Commit Assistant: 生成 Commit Message",
   "icon": "$(sparkle)"          // 必须声明 icon，否则显示文字
 }],
 "menus": {
@@ -221,8 +223,9 @@ scripts/
 
 ### 6.1 Diff 处理
 
-- 采集：`git diff --cached`（git CLI，参数数组执行）；**staged 为空即结束并提示先 stage**（不读工作区 diff）。
-- **不含未跟踪文件**：`git diff --cached` 不含 untracked 内容；新建文件需先 stage（这也是实战产品的一致行为）。
+- 采集：**先读暂存区** `git diff --cached`；**为空时退回工作区** —— `git diff`（未暂存的修改）+ 未跟踪文件（`git ls-files --others --exclude-standard`，逐个合成 diff 块，二进制与 >512KB 的跳过）。
+- 两者都为空 → 提示「没有检测到变更（暂存区和工作区都是空的）」。
+- **未跟踪文件**：只在走「工作区兜底」时纳入（内容会被合成 diff 块送进提示词）；走暂存区时不涉及。
 - 过滤：二进制、lock 文件、生成物（`node_modules`、`dist`、`build`、`*.min.js`、`*.map`）。
 - 截断：固定 12000 字符。
 - 脱敏：token / password / secret / private key（`-----BEGIN ... PRIVATE KEY-----`）/ AK-SK（`AKIA[0-9A-Z]{16}`）/ `Bearer <token>` → `***`。**发送前完成**。
@@ -235,7 +238,8 @@ scripts/
 | 场景 | 行为 |
 |---|---|
 | 未检测到 Git 仓库 | 报错「未检测到 Git 仓库」 |
-| 没有已暂存的变更 | 提示「没有已暂存的变更，请先 stage 文件」，**不调用 API** |
+| 没有已暂存的变更 | 改用工作区的改动（未暂存修改 + 未跟踪文件） |
+| 暂存区与工作区都为空 | 提示「没有检测到变更（暂存区和工作区都是空的）」，**不调用 API** |
 | 未配置 baseUrl / model / API Key | 提示并引导执行设置命令 |
 | API 超时 / 网络失败 | 报错（含状态码或超时说明），**不生成任何内容** |
 | 返回非法 JSON / 无法提取内容 | 报错「AI 返回内容无法解析」 |
@@ -287,7 +291,7 @@ scripts/
 | # | 风险 | 对策 |
 |---|---|---|
 | 1 | `scm/inputBox` 是 proposed，无法上架 | 双形态打包；stable 变体走 `scm/repository` / `scm/title` |
-| 2 | 菜单命令参数是否含路径信息未知 → 多仓库可能定位错 | Phase 4 在多根工作区实测；必要时多仓库时弹列表让用户选 |
+| 2 | 菜单命令参数是否含路径信息未知 → 多仓库可能定位错 | **已实测确认**：`scm/inputBox` 的参数就是仓库 rootUri；参数缺失时多仓库弹列表让用户选 |
 | 3 | `scm/repository` 渲染位置未实测 | Phase 4 实测，不成立则退到 `scm/title` |
 | 4 | `vscode.git` API 类型来源未定位 | Phase 2 定位；定位不到则自建最小类型声明 |
 | 5 | `vsce` 对 `enabledApiProposals` 的确切行为未实测 | Phase 2 实跑 `vsce package` 确认 |
@@ -300,7 +304,7 @@ scripts/
 
 ## 9. 待补充信息（2 条）
 
-1. **Marketplace publisher ID 与最终插件名** —— "Git Commit Helper" 可能已被占用。Phase 7 前必须定。
+1. **Marketplace publisher ID 与最终插件名** —— "AI Commit Assistant" 可能已被占用。Phase 7 前必须定。
 2. **WSL2 下 `@vscode/test-electron` 是否可跑** —— 决定 CI 里集成测试是主力还是冒烟。
 
 ---
@@ -315,7 +319,7 @@ scripts/
 - 密钥只进 SecretStorage，绝不进 settings / 日志 / 错误消息；
 - 发送前必须脱敏；
 - 多仓库下不得写错仓库；
-- 只读 staged，staged 为空不调 API；
+- 优先读 staged，staged 为空退回工作区，两者都空才不调 API；
 - 失败就报错，**不做本地兜底**；
 - 直接覆盖输入框，**不弹确认**；
 - `scm/inputBox` 形态不得随 stable 变体一起打包；

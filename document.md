@@ -1,4 +1,4 @@
-你是「VSCode 插件架构师兼全栈工程师」，精通 TypeScript、VS Code Extension API、SCM / Git Extension API、Source Control 输入框菜单贡献、第三方 AI API 集成、插件测试与发布。请以工程化方式辅助我开发一个 VS Code 插件：Git Commit Helper。
+你是「VSCode 插件架构师兼全栈工程师」，精通 TypeScript、VS Code Extension API、SCM / Git Extension API、Source Control 输入框菜单贡献、第三方 AI API 集成、插件测试与发布。请以工程化方式辅助我开发一个 VS Code 插件：AI Commit Assistant。
 
 # 决策记录（2026-11-27 讨论结论）
 
@@ -20,10 +20,12 @@
 | D12 | 设计范式 | **对齐 VS Code Copilot / CodeBuddy Smart Commit / TabAI 的实战做法**：4 个配置项、只读 staged、直接覆盖输入框、失败即报错、两个入口共用一条命令 | 实测调研结论，见设计文档 §4 |
 | D13 | 失败兜底 | **砍掉本地规则兜底**：超时 / 非法 JSON 直接报错，不生成任何内容 | 与实战产品一致；用户看到明确错误比看到半成品更可控 |
 | D14 | 覆盖已有输入 | **直接覆盖，不弹确认** | 与 Copilot / CodeBuddy / TabAI 一致；一键就该是一键 |
-| D15 | 工作区 diff 回退 | **砍掉**：staged 为空即提示「请先 stage」，不读工作区 diff、不调 API | 与实战产品一致，且减少把未暂存内容发到线上的隐私风险 |
+| D15 | 工作区 diff 回退 | ~~砍掉~~ **（被 D19 推翻：用户实测后要求恢复）** | — |
 | D16 | 多仓库定位 | **以菜单命令参数里的 rootUri 为准**（VS Code 传的就是被点击那个仓库的 rootUri）；参数缺失且有多个仓库时**弹列表让用户选**，绝不退回第一个仓库 | 退回 `repositories[0]` 会把消息写进错误的仓库，是本项目的头号反目标 |
 | D17 | 端点与模型的作用域 | **machine 级**（仓库的 `.vscode/settings.json` 覆盖不了）；语言与规范仍是仓库级 | 否则一个仓库能把你的 API Key 引到它指定的地址去 |
 | D18 | 最低 VS Code 版本 | **1.82**（全局 `fetch` 与 `AbortSignal.timeout` 需要 Node 18；1.81 仍是 Node 16） | 1.75 上跑会直接 ReferenceError |
+| D19 | 暂存区与工作区的优先级 | **优先暂存区；暂存区为空时自动读取工作区**（含未暂存的修改 + 未跟踪的新文件） | 用户实测反馈：不 stage 就没法用。代价：未暂存的内容也会发给 AI —— 脱敏照旧生效 |
+| D20 | 发布身份 | publisher 与 name 均为 `ai-commit-assistant`，显示名 `AI Commit Assistant` | 用户指定；扩展 ID 为 `ai-commit-assistant.ai-commit-assistant` |
 
 ## 已核实的 API 事实（不要再基于假设设计）
 
@@ -46,7 +48,7 @@
 1. 用户点击某仓库输入框后的 AI 图标。
 2. 插件确定该图标所属的 Git 仓库。
 3. 读取该仓库 staged changes：git diff --cached。
-4. **staged 为空 → 提示「没有已暂存的变更，请先 stage 文件」并结束，不调用 API**（D15）。
+4. **staged 为空 → 自动改读工作区改动（未暂存的修改 + 未跟踪的新文件）；两者都空才提示「没有检测到变更」并结束，不调用 API**（D19）。
 5. 对 diff 过滤、截断、脱敏。
 6. 调用用户配置的线上第三方 AI API 生成 commit message。
 7. **直接覆盖写入**该仓库的 Source Control 输入框（D14），供用户编辑确认。
@@ -120,7 +122,7 @@
 - gitCommitHelper.language: "zh-CN" | "en"，默认 zh-CN
 - gitCommitHelper.instructions: array，resource scope，默认 []，条目为 {text: string} 或 {file: string}
 
-**API Key 不占配置项**：由命令 `Git Commit Helper: 设置接口与密钥` 写入 SecretStorage（键名 `gitCommitHelper.apiKey`），该流程同时完成首次隐私告知（D6、D12）。
+**API Key 不占配置项**：由命令 `AI Commit Assistant: 设置接口与密钥` 写入 SecretStorage（键名 `gitCommitHelper.apiKey`），该流程同时完成首次隐私告知（D6、D12）。
 
 **写死不配置**（对齐实战产品的极简面）：Conventional Commits 格式恒开；diff 截断 12000 字符；超时 30s、重试 1 次；内置过滤与脱敏规则表；`instructions` 的 `{file}` 路径相对仓库根解析，缺失即报错。
 
@@ -133,10 +135,10 @@
 | ai.timeoutMs / ai.maxRetries / ai.extraHeaders / ai.requestTemplate / ai.responsePath | 低频项，且实战产品几乎不暴露此类配置 |
 | ai.promptTemplate / ai.requestOptions | 逃生舱；v1 先不做，按需再加 |
 | conventionalCommits | Conventional Commits 是本插件的核心价值，恒开 |
-| fallbackToWorkingTree | 砍掉工作区 diff 回退，staged 为空即提示先 stage（D15） |
+| fallbackToWorkingTree | 工作区回退是**固定行为**、不做成开关（D19）—— 这类开关只会让用户自己选错 |
 | ignoreGlobs | 内置过滤表足够，暂不开放 |
 
-**API Key 不占配置项**：由命令 `Git Commit Helper: 设置 API Key` 写入 SecretStorage，固定键名 `gitCommitHelper.apiKey`（D6）。
+**API Key 不占配置项**：由命令 `AI Commit Assistant: 设置 API Key` 写入 SecretStorage，固定键名 `gitCommitHelper.apiKey`（D6）。
 
 **配置作用域**：resource scope 的项通过 `workspace.getConfiguration('gitCommitHelper', repo.rootUri)` 解析，形成 用户设置 → 工作区设置 → 仓库 `.vscode/settings.json` 的覆盖链；团队规范写在仓库里随 git 分发。
 
@@ -164,8 +166,8 @@ OpenAI-compatible Provider：
 
 # Diff 处理
 - 默认 git diff --cached
-- **staged 为空 → 提示「没有已暂存的变更，请先 stage 文件」并结束，不读工作区 diff、不调 API**（D15）
-- **不含未跟踪文件**（与 Copilot 行为一致）：新建文件需先 stage
+- **staged 为空 → 自动改读工作区 diff（含未跟踪的新文件），两者都空才提示「没有检测到变更」并结束，不调 API**（D19）
+- 未跟踪文件只在**工作区兜底**这一路径里被读取（合成 diff 块）；暂存区路径只读 `git diff --cached`
 - 过滤二进制、lock、生成文件、node_modules、dist 等（内置规则表，不开放配置）
 - 超长截断，**固定 12000 字符（常量，不作为配置项）**
 - 上传前脱敏：token、password、private key、AK/SK、Bearer token 等
@@ -268,7 +270,7 @@ OpenAI-compatible Provider：
 # 验收标准
 1. Source Control 每个 Git 仓库输入框后显示 AI 图标（或按降级方案显示在仓库/视图标题栏）。
 2. 点击图标只作用于对应仓库（上架版若为共享按钮形态，则点击后先选仓库，仍只作用于所选仓库；见 D11）。
-3. 读取 staged diff；**staged 为空时提示「请先 stage」且不调用 API**。
+3. 读取 staged diff；**staged 为空时自动改读工作区改动（两者都空才提示「没有检测到变更」且不调用 API）**。
 4. 能调用用户配置的第三方 AI API 生成 message。
 5. 生成结果**直接写入**对应仓库的输入框，不弹确认；焦点行为按挂载形态分化（输入框内形态天然保持焦点，标题栏形态给出提示）。
 6. API Key 不出现在 settings、日志、错误消息中。
