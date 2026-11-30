@@ -46,10 +46,6 @@ export class ConfigurationService {
     return this.secrets.get(API_KEY_SECRET);
   }
 
-  async setApiKey(key: string): Promise<void> {
-    await this.secrets.store(API_KEY_SECRET, key);
-  }
-
   onDidChange(listener: () => void): vscode.Disposable {
     return vscode.workspace.onDidChangeConfiguration(() => listener());
   }

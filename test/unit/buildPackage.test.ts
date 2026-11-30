@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { buildVariant } from '../../scripts/build-package.mjs';
 
 type Variant = 'stable' | 'proposed';
@@ -57,16 +58,41 @@ describe('buildVariant', () => {
   });
 
   it('命令行模式写出变体 manifest 与 .vscodeignore', () => {
-    execFileSync('node', ['scripts/build-package.mjs', 'stable'], { cwd: process.cwd() });
+    const outDir = mkdtempSync(join(tmpdir(), 'ai-commit-assistant-'));
+    try {
+      execFileSync('node', ['scripts/build-package.mjs', 'stable', '--out-dir', outDir], {
+        cwd: process.cwd(),
+      });
 
-    const outDir = resolve(process.cwd(), 'dist-package');
-    expect(existsSync(resolve(outDir, '.vscodeignore'))).toBe(true);
+      expect(existsSync(join(outDir, '.vscodeignore'))).toBe(true);
 
-    const written = JSON.parse(readFileSync(resolve(outDir, 'package.json'), 'utf8')) as {
-      enabledApiProposals?: string[];
-      contributes: { menus: Record<string, unknown> };
-    };
-    expect(written.enabledApiProposals).toBeUndefined();
-    expect(written.contributes.menus['scm/inputBox']).toBeUndefined();
+      const written = JSON.parse(readFileSync(join(outDir, 'package.json'), 'utf8')) as {
+        enabledApiProposals?: string[];
+        contributes: { menus: Record<string, unknown> };
+      };
+      expect(written.enabledApiProposals).toBeUndefined();
+      expect(written.contributes.menus['scm/inputBox']).toBeUndefined();
+    } finally {
+      rmSync(outDir, { recursive: true, force: true });
+    }
+  });
+
+  it('指定 --out-dir 时不写默认的 dist-package 目录（测试不污染工作区）', () => {
+    const defaultManifest = resolve(process.cwd(), 'dist-package', 'package.json');
+    // 比内容不够：脚本重写的字节完全相同，内容看不出来 —— 看修改时间
+    const readDefault = () =>
+      existsSync(defaultManifest) ? statSync(defaultManifest).mtimeMs : undefined;
+    const before = readDefault();
+
+    const outDir = mkdtempSync(join(tmpdir(), 'ai-commit-assistant-'));
+    try {
+      execFileSync('node', ['scripts/build-package.mjs', 'stable', '--out-dir', outDir], {
+        cwd: process.cwd(),
+      });
+
+      expect(readDefault()).toBe(before);
+    } finally {
+      rmSync(outDir, { recursive: true, force: true });
+    }
   });
 });

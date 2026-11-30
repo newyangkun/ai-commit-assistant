@@ -25,6 +25,7 @@ interface Manifest {
   publisher: string;
   engines: { vscode: string };
   enabledApiProposals?: string[];
+  scripts: Record<string, string>;
   contributes: {
     commands: CommandContribution[];
     menus: Record<string, MenuContribution[]>;
@@ -103,5 +104,10 @@ describe('manifest 契约', () => {
 
   it('声明了 scm/inputBox 所需的 proposed API', () => {
     expect(manifest.enabledApiProposals).toContain('contribSourceControlInputBoxMenu');
+  });
+
+  it('打包脚本先构建再打包（否则会静默打出上一版的旧代码）', () => {
+    expect(manifest.scripts.package).toMatch(/^npm run build &&/);
+    expect(manifest.scripts['package:proposed']).toMatch(/^npm run build &&/);
   });
 });

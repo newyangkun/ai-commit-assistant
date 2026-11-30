@@ -35,8 +35,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "package": "node scripts/build-package.mjs stable && cd dist-package && ../node_modules/.bin/vsce package --no-dependencies --allow-missing-repository",
-    "package:proposed": "node scripts/build-package.mjs proposed && cd dist-package && ../node_modules/.bin/vsce package --no-dependencies --allow-missing-repository"
+    "package": "npm run build && node scripts/build-package.mjs stable && cd dist-package && ../node_modules/.bin/vsce package --no-dependencies --allow-missing-repository",
+    "package:proposed": "npm run build && node scripts/build-package.mjs proposed && cd dist-package && ../node_modules/.bin/vsce package --no-dependencies --allow-missing-repository"
   },
   "contributes": {
     "commands": [

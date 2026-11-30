@@ -38,12 +38,26 @@ export function buildVariant(sourceManifest, variant) {
 function main() {
   const scriptDir = dirname(fileURLToPath(import.meta.url));
   const repoRoot = resolve(scriptDir, '..');
-  const variant = process.argv[2] ?? 'stable';
+
+  const args = process.argv.slice(2);
+  let variant = 'stable';
+  let outDir = resolve(repoRoot, 'dist-package');
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i] === '--out-dir') {
+      const value = args[i + 1];
+      if (!value) {
+        throw new Error('--out-dir 需要一个目录参数');
+      }
+      outDir = resolve(value);
+      i += 1;
+    } else {
+      variant = args[i];
+    }
+  }
 
   const source = JSON.parse(readFileSync(resolve(repoRoot, 'package.json'), 'utf8'));
   const manifest = buildVariant(source, variant);
 
-  const outDir = resolve(repoRoot, 'dist-package');
   mkdirSync(outDir, { recursive: true });
   writeFileSync(resolve(outDir, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 
@@ -72,7 +86,7 @@ function main() {
     }
   }
 
-  console.log(`已生成 ${variant} 变体：dist-package/package.json`);
+  console.log(`已生成 ${variant} 变体：${resolve(outDir, 'package.json')}`);
 }
 
 const isDirectRun =

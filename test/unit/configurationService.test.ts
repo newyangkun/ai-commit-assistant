@@ -5,7 +5,7 @@ import {
   __setConfiguration,
   mockSecretStorage,
 } from '../mocks/vscode';
-import { ConfigurationService } from '../../src/config/ConfigurationService';
+import { API_KEY_SECRET, ConfigurationService } from '../../src/config/ConfigurationService';
 
 const secrets = mockSecretStorage;
 
@@ -62,12 +62,16 @@ describe('ConfigurationService', () => {
     expect(createService().hasRequiredValues()).toBe(false);
   });
 
-  it('API Key 存取走 SecretStorage', async () => {
+  it('API Key 从 SecretStorage 读出', async () => {
     const service = createService();
     expect(await service.getApiKey()).toBeUndefined();
 
-    await service.setApiKey('sk-test');
+    await secrets.store(API_KEY_SECRET, 'sk-test');
     expect(await service.getApiKey()).toBe('sk-test');
+  });
+
+  it('不提供写密钥的方法（写入由设置向导负责，避免出现第二个写入口）', () => {
+    expect('setApiKey' in createService()).toBe(false);
   });
 
   it('配置变更时通知监听者', () => {
