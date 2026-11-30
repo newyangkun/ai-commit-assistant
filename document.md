@@ -25,7 +25,8 @@
 | D17 | 端点与模型的作用域 | **machine 级**（仓库的 `.vscode/settings.json` 覆盖不了）；语言与规范仍是仓库级 | 否则一个仓库能把你的 API Key 引到它指定的地址去 |
 | D18 | 最低 VS Code 版本 | **1.82**（全局 `fetch` 与 `AbortSignal.timeout` 需要 Node 18；1.81 仍是 Node 16） | 1.75 上跑会直接 ReferenceError |
 | D19 | 暂存区与工作区的优先级 | **优先暂存区；暂存区为空时自动读取工作区**（含未暂存的修改 + 未跟踪的新文件） | 用户实测反馈：不 stage 就没法用。代价：未暂存的内容也会发给 AI —— 脱敏照旧生效 |
-| D20 | 发布身份 | publisher 与 name 均为 `ai-commit-assistant`，显示名 `AI Commit Assistant` | 用户指定；扩展 ID 为 `ai-commit-assistant.ai-commit-assistant` |
+| D20 | 发布身份 | publisher 为 `ai-commit-assistant`，name 为 `git-commit-assistant-ai`，显示名 `AI Commit Assistant` | 用户指定；扩展 ID 为 `ai-commit-assistant.git-commit-assistant-ai`（name 全局唯一，`ai-commit-assistant` 已被他人占用，见 D21） |
+| D21 | 扩展名 | **`git-commit-assistant-ai`** | 发布时被 Marketplace 拒绝：`The extension 'ai-commit-assistant' already exists` —— 那个名字属于别人的 `ShahabBahreiniJangjoo.ai-commit-assistant`（GitMind: AI Commit Message Generator）。**Marketplace 的扩展名全局唯一**，与 publisher 无关；显示名可以重名，不受影响 |
 
 ## 已核实的 API 事实（不要再基于假设设计）
 

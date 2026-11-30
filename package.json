@@ -1,5 +1,5 @@
 {
-  "name": "ai-commit-assistant",
+  "name": "git-commit-assistant-ai",
   "displayName": "AI Commit Assistant",
   "description": "根据 Git 变更，用你配置的 OpenAI 兼容接口生成 commit message，并直接填入 Source Control 的提交输入框。",
   "publisher": "ai-commit-assistant",

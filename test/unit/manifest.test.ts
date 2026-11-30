@@ -49,9 +49,11 @@ const EXPECTED_CONFIG_KEYS = [
 ];
 
 describe('manifest 契约', () => {
-  it('发布身份是 ai-commit-assistant', () => {
+  it('发布身份是 ai-commit-assistant.git-commit-assistant-ai', () => {
+    // publisher 是用户建的发布者账号；name 是扩展名，Marketplace 上全局唯一
+    // （`ai-commit-assistant` 已被别人的 GitMind 占用）
     expect(manifest.publisher).toBe('ai-commit-assistant');
-    expect(manifest.name).toBe('ai-commit-assistant');
+    expect(manifest.name).toBe('git-commit-assistant-ai');
     expect(manifest.displayName).toBe('AI Commit Assistant');
   });
 

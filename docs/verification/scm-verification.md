@@ -11,7 +11,7 @@
 
 | 形态 | 产物 | 按钮位置 | 装载方式 |
 |---|---|---|---|
-| **proposed** | `node scripts/build-package.mjs proposed` | 提交输入框**内** | VS Code Insiders，或 stable 加 `--enable-proposed-api=ai-commit-assistant.ai-commit-assistant` |
+| **proposed** | `node scripts/build-package.mjs proposed` | 提交输入框**内** | VS Code Insiders，或 stable 加 `--enable-proposed-api=ai-commit-assistant.git-commit-assistant-ai` |
 | **stable** | `node scripts/build-package.mjs stable` | Source Control 视图标题栏 / 仓库区 | 直接安装 vsix，无需特殊参数 |
 
 开发调试：在 VS Code 里打开本仓库目录按 <kbd>F5</kbd>，会启动 Extension Development Host。

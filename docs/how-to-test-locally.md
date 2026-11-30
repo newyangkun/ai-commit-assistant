@@ -131,7 +131,7 @@ git -c user.email=t@t.local -c user.name=t commit -q -m init
 
 ```bash
 npm run build
-npm run package          # 产出 dist-package/ai-commit-assistant-0.0.1.vsix
+npm run package          # 产出 dist-package/git-commit-assistant-ai-0.0.1.vsix
 code --install-extension dist-package/*.vsix
 ```
 

@@ -34,7 +34,7 @@ code --install-extension dist-package/*.vsix --force
 装完后启动 VS Code 时带上：
 
 ```bash
-code --enable-proposed-api=ai-commit-assistant.ai-commit-assistant
+code --enable-proposed-api=ai-commit-assistant.git-commit-assistant-ai
 ```
 
 > 想留在输入框内按钮、但不想折腾命令行：开发时在 VS Code 里打开本仓库目录按 <kbd>F5</kbd>，
