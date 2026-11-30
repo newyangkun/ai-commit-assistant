@@ -7,18 +7,10 @@ export interface InstructionEntry {
   file?: string;
 }
 
-/** diff 的统计信息 */
-export interface DiffStats {
-  filesChanged: number;
-  insertions: number;
-  deletions: number;
-}
-
 /** 处理后的 diff：已过滤、已脱敏、已截断 */
 export interface DiffContext {
   text: string;
   files: string[];
-  stats: DiffStats;
   truncated: boolean;
 }
 
@@ -26,7 +18,8 @@ export interface DiffContext {
 export interface CommitInput {
   diff: string;
   changedFiles: string[];
-  stats: DiffStats;
+  /** diff 是否因为过长被截断 —— 模型必须知道它看到的不是全部改动 */
+  truncated: boolean;
   language: Language;
   instructions: InstructionEntry[];
 }

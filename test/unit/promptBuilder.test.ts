@@ -10,7 +10,7 @@ function input(overrides: Partial<CommitInput> = {}): CommitInput {
   return {
     diff: 'diff --git a/a.ts b/a.ts\n+const a = 1;',
     changedFiles: ['a.ts'],
-    stats: { filesChanged: 1, insertions: 1, deletions: 0 },
+    truncated: false,
     language: 'zh-CN',
     instructions: [],
     ...overrides,
@@ -49,6 +49,22 @@ describe('PromptBuilder.buildSystemPrompt', () => {
     );
 
     expect(prompt).toContain('团队规则A');
+  });
+
+  it('diff 被截断时提示词里说明只覆盖了部分改动', async () => {
+    const prompt = await new PromptBuilder(fileSystem).buildSystemPrompt(
+      input({ truncated: true }),
+    );
+
+    expect(prompt).toContain('截断');
+  });
+
+  it('diff 没被截断时不加截断说明', async () => {
+    const prompt = await new PromptBuilder(fileSystem).buildSystemPrompt(
+      input({ truncated: false }),
+    );
+
+    expect(prompt).not.toContain('截断');
   });
 
   it('把 file 规则的文件内容拼进提示词', async () => {

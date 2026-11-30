@@ -36,7 +36,7 @@ describe('脱敏端到端', () => {
     const input: CommitInput = {
       diff: diff.text,
       changedFiles: diff.files,
-      stats: diff.stats,
+      truncated: diff.truncated,
       language: 'zh-CN',
       instructions: [],
     };

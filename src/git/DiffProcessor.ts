@@ -71,22 +71,12 @@ export class DiffProcessor {
 
   process(raw: string): DiffContext {
     if (raw.trim() === '') {
-      return {
-        text: '',
-        files: [],
-        stats: { filesChanged: 0, insertions: 0, deletions: 0 },
-        truncated: false,
-      };
+      return { text: '', files: [], truncated: false };
     }
 
     const blocks = this.splitBlocks(raw).filter((block) => !this.shouldDiscard(block));
 
     const files = blocks.map((block) => block.path);
-    const stats = {
-      filesChanged: blocks.length,
-      insertions: this.countLines(blocks, '+'),
-      deletions: this.countLines(blocks, '-'),
-    };
 
     let text = blocks.map((block) => block.lines.join('\n')).join('\n');
     text = this.redact(text);
@@ -97,7 +87,7 @@ export class DiffProcessor {
       truncated = true;
     }
 
-    return { text, files, stats, truncated };
+    return { text, files, truncated };
   }
 
   /** 按 `diff --git a/x b/y` 头切块 */
@@ -144,18 +134,6 @@ export class DiffProcessor {
 
     const fileName = segments[segments.length - 1] ?? '';
     return GENERATED_FILE_PATTERNS.some((pattern) => pattern.test(fileName));
-  }
-
-  private countLines(blocks: DiffBlock[], marker: '+' | '-'): number {
-    let count = 0;
-    for (const block of blocks) {
-      for (const line of block.lines) {
-        if (line.startsWith(marker) && !line.startsWith(marker.repeat(3))) {
-          count += 1;
-        }
-      }
-    }
-    return count;
   }
 
   private redact(text: string): string {

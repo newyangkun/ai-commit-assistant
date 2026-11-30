@@ -135,9 +135,11 @@ scripts/
   ├─ DiffProcessor.process(diff)
   │     ├─ 过滤：二进制 / lock / 生成物（node_modules、dist、*.min.js 等）
   │     ├─ 脱敏：token / password / private key / AK-SK / Bearer → ***
-  │     └─ 截断：固定 12000 字符
+  │     └─ 截断：固定 12000 字符（截断标记会带到提示词里，让模型知道它没看全）
   ├─ PromptBuilder.build(ctx)                  内置模板 + language + instructions
+  │     └─ diff 被截断 → 追加一条要求：只描述看到的部分，不要编造
   ├─ Provider.generateCommitMessage(input)     POST {baseUrl}/chat/completions
+  │     └─ user 消息 = 改动的文件列表 + diff（文件列表帮模型判断 scope）
   │     └─ 失败（超时 / 网络 / 非法 JSON）→ 明确报错，不生成任何内容
   └─ ResponseParser.parse → 文本
   ▼
@@ -227,7 +229,8 @@ scripts/
 - 两者都为空 → 提示「没有检测到变更（暂存区和工作区都是空的）」。
 - **未跟踪文件**：只在走「工作区兜底」时纳入（内容会被合成 diff 块送进提示词）；走暂存区时不涉及。
 - 过滤：二进制、lock 文件、生成物（`node_modules`、`dist`、`build`、`*.min.js`、`*.map`）。
-- 截断：固定 12000 字符。
+- 截断：固定 12000 字符。**截断这件事会告诉模型** —— 提示词里追加一条「diff 过长已被截断，只描述你确实看到的」，否则模型会以为变更就这么多。
+- 送给模型的内容 = **改动的文件列表 + diff**（文件列表帮模型判断 `scope` 该写什么）。
 - 脱敏：token / password / secret / private key（`-----BEGIN ... PRIVATE KEY-----`）/ AK-SK（`AKIA[0-9A-Z]{16}`）/ `Bearer <token>` → `***`。**发送前完成**。
   - 键名**整体匹配**：`ACCESS_TOKEN=`、`CLIENT_SECRET=`、`DB_PASSWORD=`、`SECRET_KEY=`、`npm_token=` 这类环境变量写法都要盖住；值需 ≥8 字符才算密钥（避免把 `token: string` 也抹掉）。
   - 带凭据的连接串（`postgres://user:pass@host/db`）也要脱敏。
@@ -259,7 +262,7 @@ scripts/
 
 - API Key 只在 SecretStorage；日志 / 错误消息里只出现**键名**。
 - 日志不打印完整 diff、完整 prompt、响应体；只记模型名与耗时（输出面板）。
-- **首次隐私告知并入设置流程**：执行 `设置接口与密钥` 时提示"提交变更内容将发送到 <baseUrl>"，此后不再打扰；baseUrl 变更需重新执行设置命令。
+- **首次隐私告知并入设置流程**：执行 `设置接口与密钥` 时提示"提交变更内容将发送到 <baseUrl>"，**同一个 baseUrl 只提示一次**（状态记在 `context.globalState`，跨工作区持久化）；baseUrl 变更会重新提示 —— 换了地址等于换了接收方。
 - 脱敏在发送前完成。
 
 ### 6.5 消息组装

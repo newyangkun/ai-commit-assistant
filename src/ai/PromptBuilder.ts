@@ -32,19 +32,27 @@ export class PromptBuilder {
   constructor(private readonly fs: vscode.FileSystem) {}
 
   async buildSystemPrompt(input: CommitInput, repoRoot?: vscode.Uri): Promise<string> {
-    const sections: string[] = [
-      [
-        '你是一个 Git 提交信息助手。根据给定的 diff 生成一条提交信息。',
-        '',
-        '要求：',
-        '- 使用 Conventional Commits 格式：`type(scope): subject`',
-        `- type 只能取：${ALLOWED_TYPES.join('、')}`,
-        '- scope 可以省略；subject 使用祈使句、简洁，不超过 72 个字符',
-        '- 可以附带 body 与 footer（footer 放 BREAKING CHANGE 或 issue 引用）',
-        '- **只输出提交信息本身**，不要任何解释、前言或 markdown 代码块',
-        `- ${LANGUAGE_REQUIREMENT[input.language]}`,
-      ].join('\n'),
+    const requirements: string[] = [
+      '你是一个 Git 提交信息助手。根据给定的 diff 生成一条提交信息。',
+      '',
+      '要求：',
+      '- 使用 Conventional Commits 格式：`type(scope): subject`',
+      `- type 只能取：${ALLOWED_TYPES.join('、')}`,
+      '- scope 可以省略；subject 使用祈使句、简洁，不超过 72 个字符',
+      '- 可以附带 body 与 footer（footer 放 BREAKING CHANGE 或 issue 引用）',
+      '- **只输出提交信息本身**，不要任何解释、前言或 markdown 代码块',
+      `- ${LANGUAGE_REQUIREMENT[input.language]}`,
     ];
+
+    if (input.truncated) {
+      // 模型必须知道它看到的不是全部改动，否则会漏写变更
+      requirements.push(
+        '- **diff 过长已被截断**，你看到的只是一部分改动。只描述你确实看到的，' +
+          '不要编造没出现的内容，也不要因为看不到后半部分就断言改动只涉及某个文件',
+      );
+    }
+
+    const sections: string[] = [requirements.join('\n')];
 
     for (const entry of input.instructions) {
       if (entry.text !== undefined && entry.text.trim() !== '') {

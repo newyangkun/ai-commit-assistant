@@ -190,7 +190,7 @@ OpenAI-compatible Provider：
 # 安全与隐私
 - API Key 只存 SecretStorage
 - 日志不记录 API Key、完整 diff、完整 prompt（只记模型名与耗时）
-- **隐私告知并入设置流程**：执行「设置接口与密钥」时提示「提交变更内容将发送到 <baseUrl>」，此后不再打扰；baseUrl 变更需重新执行设置命令
+- **隐私告知并入设置流程**：执行「设置接口与密钥」时提示「提交变更内容将发送到 <baseUrl>」，**同一个 baseUrl 只提示一次**（记在 `context.globalState`）；baseUrl 变更会重新提示
 - 脱敏后再发送
 - 不自动 commit、不自动 git add
 - 输入框已有内容时**直接覆盖**，不弹确认（D14，与 Copilot / CodeBuddy / TabAI 一致）
@@ -278,7 +278,7 @@ OpenAI-compatible Provider：
 8. API 失败有明确报错，**不生成任何内容**，不静默失败。
 9. 核心模块单元测试通过，覆盖率达标。
 10. 可通过 vsce package 生成 vsix；且能产出两个变体：stable（不含 enabledApiProposals，可发布）与 proposed（含 scm/inputBox，供本地/Insiders）。
-11. 隐私告知并入「设置接口与密钥」流程；baseUrl 变更需重新执行设置命令。
+11. 隐私告知并入「设置接口与密钥」流程；同一个 baseUrl 只提示一次，baseUrl 变更会重新提示。
 12. 生成期间有进度反馈（优先依赖 VS Code 为菜单命令提供的 running 态，Phase 4 实测确认）。
 13. 团队规范可通过 `instructions` 的 `{file}` 指向仓库内文件，随 git 分发生效。
 14. 配置项只有 4 项（baseUrl / model / language / instructions），API Key 走命令写入 SecretStorage。

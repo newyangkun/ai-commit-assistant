@@ -4,6 +4,20 @@ import type { InstructionEntry, Language } from '../core/types';
 /** SecretStorage 里存放 API Key 的键名 */
 export const API_KEY_SECRET = 'gitCommitHelper.apiKey';
 
+/** 记住「已经就这个接口地址告知过用户」的键名 */
+export const NOTICE_ACK_KEY = 'gitCommitHelper.noticeAckedBaseUrl';
+
+/**
+ * 隐私告知的「已确认」状态。
+ *
+ * 用 `vscode.Memento`（`context.globalState`）实现：跨工作区持久化，跟接口地址走而不是
+ * 跟仓库走 —— 换了接口地址就是换了接收方，必须重新告知。
+ */
+export interface NoticeAcknowledgement {
+  get(key: string): string | undefined;
+  update(key: string, value: string | undefined): Thenable<void>;
+}
+
 export interface ResolvedConfig {
   baseUrl: string;
   model: string;
@@ -72,12 +86,16 @@ export interface ConfigureUi {
  *
  * 隐私告知（"提交变更内容会发送到 <baseUrl>"）必须在**写入密钥之前**执行；
  * 用户中途取消则不写入任何东西。
+ *
+ * 同一个接口地址只告知一次（状态记在 `notice` 里）；换了地址才重新告知 ——
+ * 换了地址等于换了接收方。
  */
 export async function runConfigureWizard(
   ui: ConfigureUi,
   secrets: Pick<vscode.SecretStorage, 'store'>,
   getBaseUrl: () => string,
   getModel: () => string,
+  notice: NoticeAcknowledgement,
 ): Promise<ConfigureResult | undefined> {
   const baseUrl = await ui.showInput({
     prompt: 'OpenAI 兼容接口地址（例如 https://api.example.com/v1）',
@@ -103,8 +121,11 @@ export async function runConfigureWizard(
     return undefined;
   }
 
-  // 隐私告知必须先于写入
-  ui.showInfo(`提交变更内容将发送到 ${baseUrl}`);
+  // 隐私告知必须先于写入；同一个地址只说一次，换地址才重新说
+  if (notice.get(NOTICE_ACK_KEY) !== baseUrl) {
+    ui.showInfo(`提交变更内容将发送到 ${baseUrl}`);
+    await notice.update(NOTICE_ACK_KEY, baseUrl);
+  }
 
   await secrets.store(API_KEY_SECRET, apiKey);
 

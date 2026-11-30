@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { ExtensionContext } from 'vscode';
 import {
   __getRegisteredCommands,
+  __getShownInfos,
   __resetMocks,
   __setInputBoxResults,
   commands,
+  mockGlobalState,
   mockSecretStorage,
   workspace,
 } from '../mocks/vscode';
@@ -14,6 +16,7 @@ import { activate } from '../../src/extension';
 const fakeContext = {
   subscriptions: [],
   secrets: mockSecretStorage,
+  globalState: mockGlobalState,
 } as unknown as ExtensionContext;
 
 describe('extension 激活', () => {
@@ -57,5 +60,21 @@ describe('extension 激活', () => {
     await commands.executeCommand('gitCommitHelper.configure');
 
     expect(await mockSecretStorage.get(API_KEY_SECRET)).toBeUndefined();
+  });
+
+  it('同一个接口地址再次设置时不再弹隐私告知', async () => {
+    const privacyNotices = () =>
+      __getShownInfos().filter((message) => message.includes('提交变更内容将发送到'));
+
+    __setInputBoxResults(['https://api.example.com/v1', 'my-model', 'sk-test']);
+    activate(fakeContext);
+    await commands.executeCommand('gitCommitHelper.configure');
+    expect(privacyNotices().length).toBe(1);
+
+    __setInputBoxResults(['https://api.example.com/v1', 'my-model', 'sk-second']);
+    await commands.executeCommand('gitCommitHelper.configure');
+
+    expect(privacyNotices().length).toBe(1);
+    expect(await mockSecretStorage.get(API_KEY_SECRET)).toBe('sk-second');
   });
 });

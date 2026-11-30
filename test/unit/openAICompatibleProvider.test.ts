@@ -46,7 +46,7 @@ function fakeFetch(responses: FakeResponse[]): FakeFetch {
 const input: CommitInput = {
   diff: 'diff --git a/a.ts b/a.ts\n+const a = 1;',
   changedFiles: ['a.ts'],
-  stats: { filesChanged: 1, insertions: 1, deletions: 0 },
+  truncated: false,
   language: 'zh-CN',
   instructions: [],
 };
@@ -128,6 +128,26 @@ describe('OpenAICompatibleProvider', () => {
     };
     expect(body.model).toBe('my-model');
     expect(body.messages.some((m) => m.content.includes('a.ts'))).toBe(true);
+  });
+
+  it('请求体里带上改动的文件列表（帮模型判断 scope）', async () => {
+    const fetchMock = fakeFetch([
+      { status: 200, body: { choices: [{ message: { content: 'x' } }] } },
+    ]);
+
+    await provider(fetchMock.impl).generateCommitMessage({
+      ...input,
+      changedFiles: ['src/api/user.ts', 'src/api/auth.ts'],
+    });
+
+    const body = JSON.parse(fetchMock.calls[0].init.body as string) as {
+      messages: Array<{ role: string; content: string }>;
+    };
+    const userMessage = body.messages.find((m) => m.role === 'user');
+    expect(userMessage?.content).toContain('src/api/user.ts');
+    expect(userMessage?.content).toContain('src/api/auth.ts');
+    // diff 本身也还在
+    expect(userMessage?.content).toContain('+const a = 1;');
   });
 
   it('使用注入的 system 提示词（与真实 PromptBuilder 联通）', async () => {

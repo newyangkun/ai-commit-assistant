@@ -91,6 +91,7 @@ export interface MockRepository {
 interface MockState {
   configuration: Record<string, Record<string, unknown>>;
   secrets: Map<string, string>;
+  globalState: Map<string, unknown>;
   repositories: MockRepository[];
   commands: Map<string, (...args: unknown[]) => unknown>;
   activeEditor: { document: { uri: VscodeUri } } | undefined;
@@ -108,6 +109,7 @@ interface MockState {
 const state: MockState = {
   configuration: {},
   secrets: new Map(),
+  globalState: new Map(),
   repositories: [],
   commands: new Map(),
   activeEditor: undefined,
@@ -227,6 +229,25 @@ export const mockSecretStorage = {
   },
 };
 
+/**
+ * `context.globalState`（Memento）的测试替身 —— 扩展宿主里拿到的就是它。
+ */
+export const mockGlobalState = {
+  keys(): readonly string[] {
+    return [...state.globalState.keys()];
+  },
+  get(key: string): unknown {
+    return state.globalState.get(key);
+  },
+  async update(key: string, value: unknown): Promise<void> {
+    if (value === undefined) {
+      state.globalState.delete(key);
+    } else {
+      state.globalState.set(key, value);
+    }
+  },
+};
+
 export const commands = {
   registerCommand(id: string, callback: (...args: unknown[]) => unknown): Disposable {
     state.commands.set(id, callback);
@@ -272,6 +293,7 @@ export const extensions = {
 export function __resetMocks(): void {
   state.configuration = {};
   state.secrets.clear();
+  state.globalState.clear();
   state.repositories = [];
   state.commands.clear();
   state.activeEditor = undefined;

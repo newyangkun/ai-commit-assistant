@@ -51,6 +51,7 @@ export function activate(context: vscode.ExtensionContext): void {
         context.secrets,
         () => current.baseUrl,
         () => current.model,
+        context.globalState,
       );
       if (result) {
         ui.showInfo('接口与密钥已保存');

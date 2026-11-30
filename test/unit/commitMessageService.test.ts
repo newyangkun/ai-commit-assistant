@@ -37,6 +37,7 @@ interface Harness {
   generateCommitMessage: ReturnType<typeof vi.fn>;
   inputBoxes: Map<string, { value: string }>;
   sentDiffs: string[];
+  sentInputs: CommitInput[];
 }
 
 function createHarness(
@@ -85,8 +86,10 @@ function createHarness(
   gitService.getWorkingTreeDiff = async () => workingTreeDiff;
 
   const sentDiffs: string[] = [];
+  const sentInputs: CommitInput[] = [];
   const generateCommitMessage = vi.fn(async (input: CommitInput): Promise<string[]> => {
     sentDiffs.push(input.diff);
+    sentInputs.push(input);
     if (providerError) {
       throw providerError;
     }
@@ -107,7 +110,7 @@ function createHarness(
     new Logger({ appendLine: () => undefined }),
   );
 
-  return { service, generateCommitMessage, inputBoxes, sentDiffs };
+  return { service, generateCommitMessage, inputBoxes, sentDiffs, sentInputs };
 }
 
 describe('CommitMessageService.generate', () => {
@@ -282,5 +285,33 @@ describe('CommitMessageService.generate', () => {
     await harness.service.generate();
 
     expect(__getShownErrors().join()).toContain('Git 仓库');
+  });
+
+  it('把改动的文件列表传给 AI（帮模型判断 scope）', async () => {
+    const harness = createHarness({
+      stagedDiff: 'diff --git a/src/api/user.ts b/src/api/user.ts\n+const user = 1;',
+    });
+
+    await harness.service.generate(REPO_PATH);
+
+    expect(harness.sentInputs[0].changedFiles).toEqual(['src/api/user.ts']);
+  });
+
+  it('diff 没被截断时不告诉 AI 截断过', async () => {
+    const harness = createHarness();
+
+    await harness.service.generate(REPO_PATH);
+
+    expect(harness.sentInputs[0].truncated).toBe(false);
+  });
+
+  it('diff 超长被截断时告诉 AI 只覆盖了部分改动', async () => {
+    const longDiff =
+      'diff --git a/big.ts b/big.ts\n' + '+const value = 1234567890;\n'.repeat(1000);
+    const harness = createHarness({ stagedDiff: longDiff });
+
+    await harness.service.generate(REPO_PATH);
+
+    expect(harness.sentInputs[0].truncated).toBe(true);
   });
 });

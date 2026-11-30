@@ -83,7 +83,7 @@ export class CommitMessageService {
       const input: CommitInput = {
         diff: diff.text,
         changedFiles: diff.files,
-        stats: diff.stats,
+        truncated: diff.truncated,
         language: config.language,
         instructions: config.instructions,
       };

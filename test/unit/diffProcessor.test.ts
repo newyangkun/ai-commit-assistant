@@ -18,19 +18,16 @@ describe('DiffProcessor.process', () => {
 
     expect(result.text).toBe('');
     expect(result.files).toEqual([]);
-    expect(result.stats).toEqual({ filesChanged: 0, insertions: 0, deletions: 0 });
     expect(result.truncated).toBe(false);
   });
 
-  it('保留普通文件块并统计增删行', () => {
+  it('保留普通文件块', () => {
     const raw = block('src/a.ts', ['@@ -1,2 +1,3 @@', ' const a = 1;', '-const b = 2;', '+const b = 3;', '+const c = 4;']);
 
     const result = new DiffProcessor().process(raw);
 
     expect(result.files).toEqual(['src/a.ts']);
-    expect(result.stats.filesChanged).toBe(1);
-    expect(result.stats.insertions).toBe(2);
-    expect(result.stats.deletions).toBe(1);
+    expect(result.text).toContain('+const c = 4;');
   });
 
   it('丢弃二进制文件块', () => {

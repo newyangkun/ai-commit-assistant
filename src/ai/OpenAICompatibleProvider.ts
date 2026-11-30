@@ -34,7 +34,7 @@ export class OpenAICompatibleProvider implements LlmProvider {
       model: this.model,
       messages: [
         { role: 'system', content: systemPrompt },
-        { role: 'user', content: input.diff },
+        { role: 'user', content: this.buildUserMessage(input) },
       ],
     });
 
@@ -42,6 +42,20 @@ export class OpenAICompatibleProvider implements LlmProvider {
     const text = this.extractContent(response.bodyText);
 
     return [text];
+  }
+
+  /**
+   * 用户消息 = 改动文件列表 + diff。
+   *
+   * 文件列表帮模型判断 `scope`（该写 `user` 还是 `auth`），diff 本身照原样带上。
+   */
+  private buildUserMessage(input: CommitInput): string {
+    if (input.changedFiles.length === 0) {
+      return input.diff;
+    }
+
+    const fileList = input.changedFiles.map((file) => `- ${file}`).join('\n');
+    return `改动的文件：\n${fileList}\n\ndiff：\n${input.diff}`;
   }
 
   /** 带重试的请求 */
